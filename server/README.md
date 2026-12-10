@@ -51,7 +51,7 @@ Every client event takes an ack callback receiving `{ ok: true, ... }` or `{ ok:
 | --- | --- | --- |
 | `createGame` | `{ playerName, playerId, timeControl: null \| 3 \| 5 \| 10 \| 15 \| 30 }` | `{ room, you: 'w', playerId }`. Errors: `NAME_REQUIRED`, `BAD_TIME_CONTROL`, `BAD_PLAYER_ID` |
 | `joinGame` | `{ playerName, playerId, room }` | `{ room, you }`. Errors: `ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_CLOSED` |
-| `rejoin` | `{ playerId, room }` | `{ room, you }`. Works on closed rooms. `NOT_IN_ROOM` if the player is not seated or has left |
+| `rejoin` | `{ playerId, room }` | `{ room, you }`. Works on closed rooms. `NOT_IN_ROOM` if the player is not seated or has left. Clients must treat both `NOT_IN_ROOM` and `ROOM_NOT_FOUND` as "give up and clear the saved session" |
 | `move` | `{ from, to, promotion? }` | `{}`. Errors: `NOT_YOUR_TURN`, `ILLEGAL_MOVE`, `WAITING`, `GAME_OVER` |
 | `offerDraw` | – | `{}`. Errors: `DRAW_PENDING` |
 | `respondDraw` | `{ accept }` | `{}`. Error: `NO_OFFER` |

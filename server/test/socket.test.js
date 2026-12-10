@@ -208,9 +208,31 @@ function suite(name, makeServers) {
       const b2 = await open(urlA);
       await call(b2, 'rejoin', { playerId: g.bId, room: g.id });
       g.b.disconnect();
-      await new Promise((r) => setTimeout(r, 200));
-      const res = await call(b2, 'rejoin', { playerId: g.bId, room: g.id });
-      assert.equal(res.room.players.b.connected, true);
+      await new Promise((r) => setTimeout(r, 300));
+      const room = await servers[0].store.get(g.id);
+      assert.equal(room.players.b.connected, true);
+      assert.equal(room.players.b.socketId, b2.id);
+      assert.equal(g.w.states.at(-1).players.b.connected, true);
+    });
+
+    test('a failed joinGame does not forfeit the current game', async () => {
+      const g = await startGame();
+      assert.equal((await call(g.w, 'joinGame', { playerName: 'Alice', playerId: g.wId, room: 'ZZZZZZ' })).code, 'ROOM_NOT_FOUND');
+      const other = await startGame();
+      assert.equal((await call(g.w, 'joinGame', { playerName: 'Alice', playerId: g.wId, room: other.id })).code, 'ROOM_FULL');
+      const room = await servers[0].store.get(g.id);
+      assert.equal(room.game.status, 'playing');
+      assert.equal(room.closed, false);
+      assert.equal((await call(g.w, 'move', { from: 'e2', to: 'e4' })).ok, true);
+    });
+
+    test('a successful joinGame elsewhere leaves the previous room', async () => {
+      const g = await startGame();
+      const h = await open(urlA);
+      const { room } = await call(h, 'createGame', { playerName: 'Hal', playerId: randomUUID() });
+      assert.equal((await call(g.w, 'joinGame', { playerName: 'Alice', playerId: g.wId, room: room.id })).ok, true);
+      const st = await waitState(g.b, (s) => s.closed === true);
+      assert.equal(st.result.reason, 'left');
     });
 
     test('leaveGame mid-game closes the room and the opponent wins', async () => {
@@ -251,24 +273,31 @@ function suite(name, makeServers) {
     });
 
     test('malformed payloads never crash the server', async () => {
-      const g = await startGame();
       const events = ['createGame', 'joinGame', 'rejoin', 'move', 'offerDraw', 'respondDraw', 'resign',
-        'rematch', 'claimTimeout', 'claimAbandon'];
+        'rematch', 'claimTimeout', 'claimAbandon', 'heartbeat', 'leaveGame'];
+      const payloads = [undefined, 'x', [], 42, { from: {}, to: [] }];
       for (const event of events) {
-        for (const payload of [undefined, 'x', [], 42, { from: {}, to: [] }]) {
-          const sock = event === 'createGame' || event === 'joinGame' || event === 'rejoin' ? await open(urlA) : g.w;
+        for (const payload of payloads) {
+          const g = await startGame(); // fresh live game so every event runs in the right state
+          const sock = ['createGame', 'joinGame', 'rejoin'].includes(event) ? await open(urlA) : g.w;
           const res = await new Promise((resolve) => {
             if (payload === undefined) sock.emit(event, resolve);
             else sock.emit(event, payload, resolve);
           });
-          if (event === 'rejoin' || event === 'joinGame' || event === 'createGame' || event === 'move' || event === 'respondDraw') {
-            assert.equal(res.ok, false, `${event} ${JSON.stringify(payload)}`);
-          }
-          assert.equal(typeof res.ok, 'boolean');
+          const label = `${event} ${JSON.stringify(payload)}`;
+          assert.equal(typeof res.ok, 'boolean', label);
+          const expectedCode = {
+            createGame: 'NAME_REQUIRED', joinGame: 'NAME_REQUIRED', rejoin: 'ROOM_NOT_FOUND',
+            move: 'ILLEGAL_MOVE', respondDraw: 'NO_OFFER', rematch: 'NOT_FINISHED', claimTimeout: 'NOT_YET',
+            claimAbandon: 'NOT_YET',
+          }[event];
+          if (expectedCode) assert.equal(res.code, expectedCode, label);
+          else assert.equal(res.ok, true, label); // offerDraw, resign, heartbeat, leaveGame are valid with any payload
         }
       }
       // emits without an ack callback must not throw either
-      for (const event of events) g.w.emit(event, 'x');
+      const g = await startGame();
+      for (const event of events.filter((e) => e !== 'leaveGame' && e !== 'resign')) g.w.emit(event, 'x');
       await new Promise((r) => setTimeout(r, 100));
       assert.equal((await call(g.w, 'heartbeat')).ok, true);
       assert.equal((await fetch(urlA + '/')).ok, true);

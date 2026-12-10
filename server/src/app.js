@@ -121,10 +121,8 @@ export function createSocketServer({
     };
 
     // Leaves whatever room this socket is in (used before create/join and on 'leaveGame').
-    const leaveCurrent = async () => {
-      const { room: roomId, playerId } = socket.data;
+    const leaveSeat = async ({ room: roomId, playerId }) => {
       if (!roomId) return;
-      socket.data = {};
       socket.leave(roomId);
       try {
         const { room, result: name } = await store.update(roomId, (r) => {
@@ -141,6 +139,12 @@ export function createSocketServer({
       } catch (err) {
         if (!(err instanceof GameError)) logger.error('[leave]', err);
       }
+    };
+
+    const leaveCurrent = async () => {
+      const prev = socket.data;
+      socket.data = {};
+      await leaveSeat(prev);
     };
 
     /**
@@ -177,9 +181,11 @@ export function createSocketServer({
       const id = requirePlayerId(playerId);
       const roomId = normalizeRoomCode(code);
       if (!roomId) throw new GameError('ROOM_REQUIRED', 'Please enter a room code.');
-      if (socket.data.room !== roomId) await leaveCurrent();
+      // Join first: a failed join (bad code, full, closed) must not forfeit the current game.
+      const prev = socket.data;
       const { room, result: color } = await store.update(roomId, (r) =>
         joinRoom(r, { id, name, socketId: socket.id }, Date.now()));
+      if (prev.room && prev.room !== roomId) await leaveSeat(prev);
       return seat(room, color, id);
     }));
 
@@ -193,6 +199,7 @@ export function createSocketServer({
         markConnected(r, c, socket.id, Date.now());
         return c;
       });
+      if (socket.data.room && socket.data.room !== roomId) socket.leave(socket.data.room); // unsubscribe only
       return seat(room, color, id);
     }));
 
