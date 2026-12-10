@@ -1,0 +1,50 @@
+<header class="shell-header">
+  <h1 class="display title">Chess</h1>
+
+  <kin-button-toggle-group
+    class="modes"
+    aria-label="Game mode"
+    color="primary"
+    [value]="mode()"
+    (valueChange)="selectMode($event)"
+  >
+    @for (m of modes; track m.path) {
+      <kin-button-toggle [value]="m.path">
+        <kin-icon>{{ m.icon }}</kin-icon>
+        <span class="mode-label">{{ m.label }}</span>
+      </kin-button-toggle>
+    }
+  </kin-button-toggle-group>
+
+  <div class="tools">
+    <button
+      kinButton
+      type="button"
+      variant="outlined"
+      size="sm"
+      color="neutral"
+      data-testid="sound-toggle"
+      [attr.aria-label]="soundOn() ? 'Mute sound' : 'Unmute sound'"
+      [attr.aria-pressed]="soundOn()"
+      (click)="toggleSound()"
+    >
+      <kin-icon>{{ soundOn() ? 'volume_up' : 'volume_off' }}</kin-icon>
+    </button>
+    <button
+      kinButton
+      type="button"
+      variant="outlined"
+      size="sm"
+      color="neutral"
+      data-testid="theme-toggle"
+      [attr.aria-label]="theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+      (click)="toggleTheme()"
+    >
+      <kin-icon>{{ theme() === 'dark' ? 'light_mode' : 'dark_mode' }}</kin-icon>
+    </button>
+  </div>
+</header>
+
+<main class="wrap">
+  <router-outlet />
+</main>

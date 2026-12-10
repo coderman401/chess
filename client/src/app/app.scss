@@ -1,0 +1,59 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.shell-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px 16px;
+  width: 100%;
+  max-width: 1040px;
+  margin-inline: auto;
+  padding: 16px clamp(16px, 4vw, 40px) 8px;
+  box-sizing: border-box;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(32px, 6vw, 44px);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--p-text);
+}
+
+.mode-label {
+  white-space: nowrap;
+}
+
+.tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-block: 12px 24px;
+}
+
+// phones: title and tools share the first row, the switcher gets its own full-width row
+@media (max-width: 640px) {
+  .shell-header {
+    grid-template-columns: 1fr auto;
+  }
+  .modes {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+  .mode-label {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}

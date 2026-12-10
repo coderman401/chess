@@ -1,0 +1,104 @@
+/*
+  Chess app styles. Load order (angular.json): ui tokens.css, src/theme/chess-theme.css, this file.
+  Sibling of the XO game: flat white paper, Fredoka (display) + Nunito (UI), sticker cards with
+  2px borders and a solid bottom "lip". The theme switches via data-theme on <html>.
+*/
+
+:root {
+  --font-display: 'Fredoka', 'Nunito', ui-rounded, system-ui, sans-serif;
+  --font-ui: 'Nunito', ui-rounded, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --p: var(--kin-color-primary);
+  --p-lip: var(--kin-color-primary-edge);
+  --p-text: var(--kin-color-primary-text);
+  --s: var(--kin-color-secondary);
+  --s-lip: var(--kin-color-secondary-edge);
+
+  --bg: var(--kin-color-background);
+  --card: var(--kin-color-surface);
+  --fill: var(--kin-color-surface-subtle);
+  --line: #e5e5e5;
+  --line-strong: #afafaf;
+  --heading: #4b4b4b;
+  --ink: #4b4b4b;
+  --muted: #777777;
+
+  --edge: 2px;
+  --lip: 4px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 20px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  // board + pieces (light)
+  --board-light: #ffffff;
+  --board-dark: #f2f4f5;
+  --board-frame: #e7eced;
+  --piece-black: #616161;
+  --piece-black-hi: #888888;
+  --piece-white: #d8e4ec;
+  --piece-white-line: #9bb0bb;
+  --piece-shadow: #e5e5e5;
+
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --line: #2f414a;
+  --line-strong: #52656e;
+  --heading: #f1f7f9;
+  --ink: #dce6ea;
+  --muted: #9fb1b8;
+
+  // board + pieces (dark): slate squares, light pieces keep strong contrast
+  --board-light: #2a3b43;
+  --board-dark: #1f2e35;
+  --board-frame: #16232a;
+  --piece-black: #a9b6bd;
+  --piece-black-hi: #cfd9de;
+  --piece-white: #f1f7f9;
+  --piece-white-line: #7d939d;
+  --piece-shadow: #10191d;
+
+  color-scheme: dark;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 500 17px/1.4 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--p);
+  outline-offset: 2px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1040px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 40px);
+  box-sizing: border-box;
+}
+
+.card {
+  background: var(--card);
+  border: var(--edge) solid var(--line);
+  border-bottom-width: var(--lip);
+  border-radius: var(--r-lg);
+  padding: 24px;
+}
