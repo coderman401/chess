@@ -5,6 +5,7 @@ import { ButtonComponent } from '@thehoperitual/ui/button';
 import { ButtonToggleComponent, ButtonToggleGroupComponent } from '@thehoperitual/ui/button-toggle';
 import { IconComponent } from '@thehoperitual/ui/icon';
 import { filter } from 'rxjs';
+import { SoundService } from './shared/sound.service';
 
 type Theme = 'light' | 'dark';
 const THEME_KEY = 'chess-theme';
@@ -43,8 +44,8 @@ export class App {
   protected readonly modes = MODES;
   protected readonly mode = signal<string>(this.modeFromUrl(this.router.url));
   protected readonly theme = signal<Theme>(readStoredTheme());
-  // TODO(Task 8): replace with SoundService.enabled
-  protected readonly soundOn = signal(true);
+  private readonly sound = inject(SoundService);
+  protected readonly soundOn = this.sound.enabled;
 
   constructor() {
     this.applyTheme(this.theme());
@@ -75,7 +76,7 @@ export class App {
   }
 
   protected toggleSound(): void {
-    this.soundOn.update((v) => !v);
+    this.sound.toggle();
   }
 
   private applyTheme(theme: Theme): void {

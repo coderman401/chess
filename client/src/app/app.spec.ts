@@ -45,7 +45,8 @@ describe('App shell', () => {
     document.documentElement.setAttribute('data-theme', 'light');
   });
 
-  it('toggles the sound button state with a fixed label', async () => {
+  it('toggles the sound button state with a fixed label and remembers it', async () => {
+    localStorage.clear();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const btn = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="sound-toggle"]')!;
@@ -55,6 +56,7 @@ describe('App shell', () => {
     await fixture.whenStable();
     expect(btn.getAttribute('aria-label')).toBe('Sound');
     expect(btn.getAttribute('aria-pressed')).toBe('false');
+    expect(localStorage.getItem('chess.sound')).toBe('off');
   });
 
   it('toggles the theme on <html> and remembers it', async () => {

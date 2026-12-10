@@ -1,0 +1,132 @@
+import { Injectable, Signal, signal } from '@angular/core';
+
+export type SoundCue =
+  'move' | 'capture' | 'check' | 'castle' | 'win' | 'lose' | 'draw' | 'join' | 'tap' | 'lowtime';
+
+export const SOUND_KEY = 'chess.sound';
+
+type Ctor = typeof AudioContext;
+
+function readEnabled(): boolean {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Tiny synthesized sound effects (no audio files), like XO's. Browsers only allow audio after a
+ * user gesture, which every cue here follows. Phones that support it also get a short
+ * vibration on moves and wins. Sound off silences vibration too.
+ */
+@Injectable({ providedIn: 'root' })
+export class SoundService {
+  private ctx?: AudioContext;
+  private readonly on = signal(readEnabled());
+  readonly enabled: Signal<boolean> = this.on.asReadonly();
+
+  toggle(): void {
+    const next = !this.on();
+    this.on.set(next);
+    try {
+      localStorage.setItem(SOUND_KEY, next ? 'on' : 'off');
+    } catch {
+      /* private mode */
+    }
+    if (next) this.play('tap');
+  }
+
+  play(cue: SoundCue): void {
+    if (!this.on()) return;
+    if (cue === 'move' || cue === 'castle') this.vibrate(12);
+    if (cue === 'capture') this.vibrate(20);
+    if (cue === 'win') this.vibrate([20, 40, 30]);
+    const ctx = this.context();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    switch (cue) {
+      case 'move':
+        this.tone(ctx, t, 330, 0.08, 'triangle', 0.14);
+        return;
+      case 'capture':
+        this.tone(ctx, t, 620, 0.05, 'square', 0.05);
+        this.tone(ctx, t + 0.03, 260, 0.12, 'triangle', 0.16);
+        return;
+      case 'castle':
+        this.tone(ctx, t, 330, 0.07, 'triangle', 0.13);
+        this.tone(ctx, t + 0.1, 392, 0.08, 'triangle', 0.13);
+        return;
+      case 'check':
+        this.tone(ctx, t, 880, 0.09, 'sine');
+        this.tone(ctx, t + 0.1, 660, 0.12, 'sine');
+        return;
+      case 'tap':
+        this.tone(ctx, t, 880, 0.05, 'sine', 0.06);
+        return;
+      case 'lowtime':
+        this.tone(ctx, t, 1320, 0.04, 'sine', 0.07);
+        return;
+      case 'join':
+        [523, 784].forEach((f, i) => this.tone(ctx, t + i * 0.09, f, 0.12, 'sine'));
+        return;
+      case 'win':
+        [523, 659, 784, 1047].forEach((f, i) => this.tone(ctx, t + i * 0.085, f, 0.16, 'triangle'));
+        return;
+      case 'draw':
+        [587, 587].forEach((f, i) => this.tone(ctx, t + i * 0.14, f, 0.12, 'sine'));
+        return;
+      case 'lose':
+        [440, 370, 311].forEach((f, i) => this.tone(ctx, t + i * 0.12, f, 0.16, 'sine'));
+        return;
+    }
+  }
+
+  private tone(
+    ctx: AudioContext,
+    start: number,
+    freq: number,
+    dur: number,
+    type: OscillatorType,
+    peak = 0.12,
+  ): void {
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(peak, start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    } catch {
+      /* audio graph unavailable */
+    }
+  }
+
+  private context(): AudioContext | undefined {
+    try {
+      if (!this.ctx) {
+        const C: Ctor | undefined =
+          window.AudioContext ??
+          (window as unknown as { webkitAudioContext?: Ctor }).webkitAudioContext;
+        if (!C) return undefined;
+        this.ctx = new C();
+      }
+      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
+      return this.ctx;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private vibrate(pattern: number | number[]): void {
+    try {
+      navigator.vibrate?.(pattern);
+    } catch {
+      /* unsupported */
+    }
+  }
+}
