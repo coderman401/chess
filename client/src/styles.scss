@@ -51,12 +51,16 @@
   --ink: #dce6ea;
   --muted: #9fb1b8;
 
-  // board + pieces (dark): slate squares, light pieces keep strong contrast
+  // board + pieces (dark): slate squares. The sides stay clearly apart: black pieces keep the
+  // charcoal body (#616161, ~1.9-2.3:1 on the squares) and get a light rim that carries their
+  // shape (#c9d3d8: 7.6:1 / 9.2:1 on light / dark squares); white pieces are pale
+  // (#f1f7f9: 10.8:1 / 12.9:1) with a slate outline. Black vs white body: 5.7:1.
   --board-light: #2a3b43;
   --board-dark: #1f2e35;
   --board-frame: #16232a;
-  --piece-black: #a9b6bd;
-  --piece-black-hi: #cfd9de;
+  --piece-black: #616161;
+  --piece-black-hi: #8f9499;
+  --piece-black-line: #c9d3d8;
   --piece-white: #f1f7f9;
   --piece-white-line: #7d939d;
   --piece-shadow: #10191d;

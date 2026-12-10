@@ -169,19 +169,28 @@ describe('BoardComponent', () => {
     expect(black.length).toBe(16);
     expect(black.every((p) => p.classList.contains('rotated'))).toBe(true);
     expect(white.some((p) => p.classList.contains('rotated'))).toBe(false);
-    // the shadow layer is never rotated
+    // the shadow layer is never rotated; for rotated pieces it sits at the top edge (their base)
     expect(el.querySelectorAll('.shadow.rotated').length).toBe(0);
+    for (const sq of ['a8', 'e8', 'h7']) {
+      expect(cell(sq).querySelector('.shadow')!.classList).toContain('top');
+    }
+    for (const sq of ['a1', 'e1', 'h2']) {
+      expect(cell(sq).querySelector('.shadow')!.classList).not.toContain('top');
+    }
   });
 
   it('with rotateTop and orientation b, white pieces are the rotated ones', async () => {
     await setup({ rotateTop: true, orientation: 'b' });
     expect(el.querySelectorAll('.piece.rotated[data-piece^="w"]').length).toBe(16);
     expect(el.querySelectorAll('.piece.rotated[data-piece^="b"]').length).toBe(0);
+    expect(el.querySelectorAll('.shadow.top').length).toBe(16);
+    expect(cell('e1').querySelector('.shadow')!.classList).toContain('top');
   });
 
   it('nothing is rotated without rotateTop', async () => {
     await setup({});
     expect(el.querySelectorAll('.piece.rotated').length).toBe(0);
+    expect(el.querySelectorAll('.shadow.top').length).toBe(0);
   });
 
   it('keyboard: arrows move the focus ring, Enter selects and moves', async () => {

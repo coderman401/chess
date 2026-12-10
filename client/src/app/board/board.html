@@ -20,7 +20,7 @@
         [style]="ghostStyle(g)"
         (animationend)="dropGhost(g.id)"
       >
-        <span class="shadow"></span>
+        <span class="shadow" [class.top]="isRotated(g.piece)"></span>
         <span class="art" [class.rotated]="isRotated(g.piece)" [innerHTML]="svg[g.piece]"></span>
       </div>
     }
@@ -57,7 +57,7 @@
                 [class.dragging]="drag()?.from === c.square"
                 [style.transform]="dragTransform(c.square)"
               >
-                <span class="shadow"></span>
+                <span class="shadow" [class.top]="isRotated(p)"></span>
                 <span
                   class="piece art"
                   [attr.data-piece]="p"

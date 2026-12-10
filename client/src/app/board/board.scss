@@ -135,6 +135,11 @@
   height: 14%;
   border-radius: 50%;
   background: var(--piece-shadow);
+  // rotated (top-side) pieces stand on the top edge: the unrotated shadow moves there
+  &.top {
+    top: 4%;
+    bottom: auto;
+  }
 }
 
 .art {

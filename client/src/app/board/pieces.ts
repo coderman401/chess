@@ -5,7 +5,8 @@
   of the art: the board draws it as a separate layer so rotated pieces keep it at the bottom.
 
   Every colour comes from a CSS variable (with the light-theme value as fallback) so the
-  dark theme can retune the set. No ids are used: many copies of each piece share a document.
+  dark theme can retune the set. Black pieces' outline uses --piece-black-line, which falls back
+  to the body colour (light theme: no visible outline; dark theme: a light rim). No ids are used: many copies of each piece share a document.
 
   Drawing order per piece:
     1. outline – every silhouette shape, filled + stroked in the line colour (round joins), so
@@ -37,7 +38,9 @@ const WHITE: Palette = {
 
 const BLACK: Palette = {
   body: 'fill:var(--piece-black,#616161)',
-  line: 'fill:var(--piece-black,#616161);stroke:var(--piece-black,#616161)',
+  line:
+    'fill:var(--piece-black-line,var(--piece-black,#616161));' +
+    'stroke:var(--piece-black-line,var(--piece-black,#616161))',
   shade: 'fill:#000;fill-opacity:.16',
   mark: 'rgba(0,0,0,.32)',
   hi: 'fill:var(--piece-black-hi,#888888)',

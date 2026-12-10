@@ -18,6 +18,8 @@ describe('PIECE_SVG', () => {
     }
     expect(PIECE_SVG.wP).toContain('var(--piece-white-line');
     expect(PIECE_SVG.bP).toContain('var(--piece-black-hi');
+    // black outline can be retuned (dark theme); falls back to the body colour (light theme)
+    expect(PIECE_SVG.bK).toContain('var(--piece-black-line,var(--piece-black,#616161))');
   });
 
   it('contains no shadow and no ids (many copies live in one document)', () => {
