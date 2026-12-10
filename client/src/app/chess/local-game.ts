@@ -46,7 +46,7 @@ export class LocalGame {
 
   legalTargets(square: string): string[] {
     try {
-      return this.chess.moves({ square: square as never, verbose: true }).map((m) => m.to);
+      return [...new Set(this.chess.moves({ square: square as never, verbose: true }).map((m) => m.to))];
     } catch {
       return [];
     }

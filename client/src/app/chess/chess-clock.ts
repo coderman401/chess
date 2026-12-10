@@ -54,10 +54,11 @@ export class ChessClock {
     return { w: this.remaining('w'), b: this.remaining('b') };
   }
 
-  static fromJSON(d: unknown, now: () => number = Date.now): ChessClock {
+  /** Restores a paused clock, or returns null for invalid data (callers should start fresh). */
+  static fromJSON(d: unknown, now: () => number = Date.now): ChessClock | null {
     const o = d as Partial<ClockState> | null;
     const ok = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
-    return new ChessClock(ok(o?.w) && ok(o?.b) ? { w: o.w, b: o.b } : { w: 0, b: 0 }, now);
+    return ok(o?.w) && ok(o?.b) ? new ChessClock({ w: o.w, b: o.b }, now) : null;
   }
 
   private bank(at: number): void {

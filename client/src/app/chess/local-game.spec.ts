@@ -55,6 +55,12 @@ describe('LocalGame', () => {
     expect(g.legalTargets('e5')).toEqual([]);
   });
 
+  it('legalTargets dedupes promotion squares', () => {
+    const g = new LocalGame();
+    play(g, ['a2', 'a4'], ['b7', 'b5'], ['a4', 'b5'], ['a7', 'a6'], ['b5', 'a6'], ['c8', 'b7'], ['a6', 'b7'], ['b8', 'c6']);
+    expect(g.legalTargets('b7').sort()).toEqual(['a8', 'b8']);
+  });
+
   it("detects fool's mate", () => {
     const g = new LocalGame();
     play(g, ['f2', 'f3'], ['e7', 'e5'], ['g2', 'g4'], ['d8', 'h4']);

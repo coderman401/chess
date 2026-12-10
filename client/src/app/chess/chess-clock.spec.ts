@@ -63,12 +63,20 @@ describe('ChessClock', () => {
     t += 400;
     const data = JSON.parse(JSON.stringify(c.toJSON()));
     t += 9999;
-    const r = ChessClock.fromJSON(data, now);
+    const r = ChessClock.fromJSON(data, now)!;
     expect(r.remaining('w')).toBe(600);
     t += 5000;
     expect(r.remaining('w')).toBe(600);
     r.start('b');
     t += 100;
     expect(r.remaining('b')).toBe(900);
+  });
+
+  it('fromJSON returns null on invalid data', () => {
+    expect(ChessClock.fromJSON('x', now)).toBeNull();
+    expect(ChessClock.fromJSON(null, now)).toBeNull();
+    expect(ChessClock.fromJSON({ w: 1 }, now)).toBeNull();
+    expect(ChessClock.fromJSON({ w: -1, b: 5 }, now)).toBeNull();
+    expect(ChessClock.fromJSON({ w: 'a', b: 5 }, now)).toBeNull();
   });
 });

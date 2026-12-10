@@ -172,4 +172,119 @@ describe('StockfishService', () => {
     w.say('bestmove g1f3');
     expect(await p).toEqual({ from: 'g1', to: 'f3' });
   });
+
+  it('easy random path rejects (not throws) on invalid fen', async () => {
+    rand = 0.1;
+    await expect(svc.bestMove('not a fen', 'easy')).rejects.toBeTruthy();
+  });
+
+  it('status is set synchronously and does not flicker to ready on internal cancel', async () => {
+    const p1 = svc.bestMove(START, 'expert');
+    await flush();
+    expect(svc.status()).toBe('thinking');
+    const seen: string[] = [];
+    const p2 = svc.bestMove(START, 'expert');
+    seen.push(svc.status());
+    expect(seen).toEqual(['thinking']);
+    expect(await p1).toBeNull();
+    await flush();
+    workers[0].say('bestmove d2d4');
+    workers[0].say('bestmove e2e4');
+    expect(await p2).toEqual({ from: 'e2', to: 'e4' });
+  });
+
+  it('status is loading synchronously on first call', () => {
+    svc.bestMove(START, 'expert');
+    expect(svc.status()).toBe('loading');
+  });
+
+  it('cancel during loading resolves null and never sends go', async () => {
+    const p = svc.bestMove(START, 'expert');
+    svc.cancel();
+    expect(await p).toBeNull();
+    expect(svc.status()).toBe('loading');
+    await flush();
+    expect(workers[0].sent.some((m) => m.startsWith('go'))).toBe(false);
+    expect(svc.status()).toBe('ready');
+    const p2 = svc.bestMove(START, 'expert');
+    await flush();
+    workers[0].say('bestmove e2e4');
+    expect(await p2).toEqual({ from: 'e2', to: 'e4' });
+  });
+
+  it('worker error after go rejects the pending search and sets error', async () => {
+    const p = svc.bestMove(START, 'expert');
+    await flush();
+    workers[0].fail();
+    await expect(p).rejects.toBeTruthy();
+    expect(svc.status()).toBe('error');
+  });
+
+  describe('watchdog', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('load timeout fails after 15 s without readyok, and retry recovers', async () => {
+      TestBed.resetTestingModule();
+      const silent: FakeWorker[] = [];
+      class Silent extends FakeWorker {
+        override postMessage(m: string) {
+          this.sent.push(m);
+        }
+      }
+      let useSilent = true;
+      TestBed.configureTestingModule({
+        providers: [
+          {
+            provide: STOCKFISH_WORKER,
+            useValue: () => {
+              const w = useSilent ? new Silent() : new FakeWorker();
+              silent.push(w);
+              return w;
+            },
+          },
+        ],
+      });
+      const s = TestBed.inject(StockfishService);
+      const p = s.bestMove(START, 'expert');
+      const assertion = expect(p).rejects.toThrow('Engine load timed out');
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(s.status()).toBe('loading');
+      await vi.advanceTimersByTimeAsync(1);
+      await assertion;
+      expect(s.status()).toBe('error');
+      useSilent = false;
+      s.retry();
+      const p2 = s.bestMove(START, 'expert');
+      await vi.advanceTimersByTimeAsync(0);
+      silent[1].say('bestmove e2e4');
+      expect(await p2).toEqual({ from: 'e2', to: 'e4' });
+    });
+
+    it('search timeout fails after budget + 10 s, and retry recovers', async () => {
+      const p = svc.bestMove(START, 'expert');
+      const assertion = expect(p).rejects.toThrow('Engine search timed out');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(svc.status()).toBe('thinking');
+      await vi.advanceTimersByTimeAsync(1200 + 10_000 - 1);
+      expect(svc.status()).toBe('thinking');
+      await vi.advanceTimersByTimeAsync(1);
+      await assertion;
+      expect(svc.status()).toBe('error');
+      svc.retry();
+      const p2 = svc.bestMove(START, 'expert');
+      await vi.advanceTimersByTimeAsync(0);
+      workers[1].say('bestmove e2e4');
+      expect(await p2).toEqual({ from: 'e2', to: 'e4' });
+    });
+
+    it('a normal bestmove clears the search timer', async () => {
+      const p = svc.bestMove(START, 'expert');
+      await vi.advanceTimersByTimeAsync(0);
+      workers[0].say('bestmove e2e4');
+      await p;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(svc.status()).toBe('ready');
+    });
+  });
 });

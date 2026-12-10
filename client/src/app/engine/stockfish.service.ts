@@ -16,6 +16,15 @@ export const STOCKFISH_RANDOM = new InjectionToken<() => number>('STOCKFISH_RAND
   factory: () => Math.random,
 });
 
+const LOAD_TIMEOUT_MS = 15_000;
+const SEARCH_MARGIN_MS = 10_000;
+
+/** Time the engine is expected to need for a `go` command (depth searches assumed to take <= 2 s). */
+function searchBudgetMs(go: string): number {
+  const m = /movetime\s+(\d+)/.exec(go);
+  return m ? Number(m[1]) : 2000;
+}
+
 interface Pending {
   id: number;
   resolve: (m: MoveInput | null) => void;
@@ -40,6 +49,8 @@ export class StockfishService {
   /** Number of `bestmove` lines still owed by searches that were cancelled after `go`. */
   private stale = 0;
   private readyFlag = false;
+  private loadTimer: ReturnType<typeof setTimeout> | undefined;
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   bestMove(fen: string, difficulty: Difficulty): Promise<MoveInput | null> {
     if (this._status() === 'error') return Promise.reject(new Error('Engine failed to load'));
@@ -47,14 +58,19 @@ export class StockfishService {
 
     const cfg = DIFFICULTIES[difficulty];
     if (difficulty === 'easy' && this.random() < EASY_RANDOM_CHANCE) {
-      const moves = new Chess(fen).moves({ verbose: true });
-      if (moves.length) {
-        const m = moves[Math.floor(this.random() * moves.length) % moves.length];
-        const out: MoveInput = { from: m.from, to: m.to };
-        if (m.promotion) out.promotion = m.promotion as MoveInput['promotion'];
-        return Promise.resolve(out);
+      try {
+        const moves = new Chess(fen).moves({ verbose: true });
+        if (moves.length) {
+          const m = moves[Math.floor(this.random() * moves.length) % moves.length];
+          const out: MoveInput = { from: m.from, to: m.to };
+          if (m.promotion) out.promotion = m.promotion as MoveInput['promotion'];
+          return Promise.resolve(out);
+        }
+      } catch (e) {
+        return Promise.reject(e);
       }
     }
+    this._status.set(this.readyFlag ? 'thinking' : 'loading');
 
     const id = ++this.searchId;
     return new Promise<MoveInput | null>((resolve, reject) => {
@@ -75,6 +91,10 @@ export class StockfishService {
           this.send(cfg.go);
           p.goSent = true;
           this._status.set('thinking');
+          this.searchTimer = setTimeout(
+            () => this.fail(new Error('Engine search timed out')),
+            searchBudgetMs(cfg.go) + SEARCH_MARGIN_MS,
+          );
         },
         () => {
           /* handled by fail() */
@@ -89,6 +109,7 @@ export class StockfishService {
     if (!p) return;
     this.pending = null;
     this.searchId++;
+    this.clearSearchTimer();
     if (p.goSent) {
       this.stale++;
       this.send('stop');
@@ -121,17 +142,29 @@ export class StockfishService {
         })
         .then(() => {
           this.readyFlag = true;
+          this.clearLoadTimer();
           if (this.worker === w) this._status.set(this.pending ? 'loading' : 'ready');
           resolve();
         });
       this.send('uci');
     });
     this.ready.catch(() => {});
+    this.loadTimer = setTimeout(() => this.fail(new Error('Engine load timed out')), LOAD_TIMEOUT_MS);
     return this.ready;
   }
 
   private expect(match: string): Promise<void> {
     return new Promise((resolve) => this.waiters.push({ match, resolve }));
+  }
+
+  private clearLoadTimer(): void {
+    clearTimeout(this.loadTimer);
+    this.loadTimer = undefined;
+  }
+
+  private clearSearchTimer(): void {
+    clearTimeout(this.searchTimer);
+    this.searchTimer = undefined;
   }
 
   private send(cmd: string): void {
@@ -153,6 +186,7 @@ export class StockfishService {
     const p = this.pending;
     if (!p) return;
     this.pending = null;
+    this.clearSearchTimer();
     this._status.set('ready');
     const mv = line.split(/\s+/)[1];
     if (!mv || mv === '(none)' || mv.length < 4) {
@@ -165,6 +199,8 @@ export class StockfishService {
   }
 
   private fail(err: unknown): void {
+    this.clearLoadTimer();
+    this.clearSearchTimer();
     const p = this.pending;
     this.pending = null;
     this.failReady?.(err);
@@ -178,6 +214,8 @@ export class StockfishService {
   }
 
   private teardown(): void {
+    this.clearLoadTimer();
+    this.clearSearchTimer();
     this.pending?.resolve(null);
     this.pending = null;
     this.searchId++;
