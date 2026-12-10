@@ -1,0 +1,275 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BoardComponent } from './board';
+import { Color, MoveInput } from '../chess/types';
+
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+function targetsFrom(map: Record<string, string[]>) {
+  return (sq: string) => map[sq] ?? [];
+}
+
+describe('BoardComponent', () => {
+  let fixture: ComponentFixture<BoardComponent>;
+  let el: HTMLElement;
+  let moves: MoveInput[];
+
+  async function setup(inputs: {
+    fen?: string;
+    orientation?: Color;
+    interactive?: Color[];
+    legalTargets?: (sq: string) => string[];
+    lastMove?: { from: string; to: string } | null;
+    checkSquare?: string | null;
+    rotateTop?: boolean;
+  }) {
+    fixture = TestBed.createComponent(BoardComponent);
+    moves = [];
+    fixture.componentInstance.move.subscribe((m) => moves.push(m));
+    fixture.componentRef.setInput('fen', inputs.fen ?? START);
+    for (const [k, v] of Object.entries(inputs)) {
+      if (k !== 'fen') fixture.componentRef.setInput(k, v);
+    }
+    await fixture.whenStable();
+    el = fixture.nativeElement as HTMLElement;
+  }
+
+  const cell = (sq: string) => el.querySelector<HTMLElement>(`[data-square="${sq}"]`)!;
+
+  async function click(sq: string) {
+    cell(sq).click();
+    await fixture.whenStable();
+  }
+
+  it('renders 64 squares and 32 pieces from the start fen', async () => {
+    await setup({});
+    expect(el.querySelectorAll('[data-square]').length).toBe(64);
+    expect(el.querySelectorAll('.piece').length).toBe(32);
+    expect(cell('e1').querySelector('.piece')?.getAttribute('data-piece')).toBe('wK');
+    expect(cell('d8').querySelector('.piece')?.getAttribute('data-piece')).toBe('bQ');
+  });
+
+  it('labels squares for assistive tech', async () => {
+    await setup({});
+    expect(cell('g1').getAttribute('aria-label')).toBe('g1, white knight');
+    expect(cell('e7').getAttribute('aria-label')).toBe('e7, black pawn');
+    expect(cell('e4').getAttribute('aria-label')).toBe('e4');
+  });
+
+  it('orients the board: white at the bottom by default, black when flipped', async () => {
+    await setup({});
+    let squares = [...el.querySelectorAll('[data-square]')].map((c) =>
+      c.getAttribute('data-square'),
+    );
+    expect(squares[0]).toBe('a8');
+    expect(squares[63]).toBe('h1');
+    fixture.componentRef.setInput('orientation', 'b');
+    await fixture.whenStable();
+    squares = [...el.querySelectorAll('[data-square]')].map((c) => c.getAttribute('data-square'));
+    expect(squares[0]).toBe('h1');
+    expect(squares[63]).toBe('a8');
+  });
+
+  it('click e2 then e4 emits the move', async () => {
+    await setup({ interactive: ['w'], legalTargets: targetsFrom({ e2: ['e3', 'e4'] }) });
+    await click('e2');
+    expect(cell('e2').classList).toContain('selected');
+    expect(cell('e4').classList).toContain('target');
+    expect(cell('e3').classList).toContain('target');
+    await click('e4');
+    expect(moves).toEqual([{ from: 'e2', to: 'e4' }]);
+    expect(el.querySelector('.selected')).toBeNull();
+  });
+
+  it('clicking e2 when only black may move emits nothing', async () => {
+    await setup({ interactive: ['b'], legalTargets: targetsFrom({ e2: ['e3', 'e4'] }) });
+    await click('e2');
+    expect(el.querySelector('.selected')).toBeNull();
+    await click('e4');
+    expect(moves).toEqual([]);
+  });
+
+  it('does not select pieces of the side not to move', async () => {
+    await setup({ interactive: ['w', 'b'], legalTargets: targetsFrom({ e7: ['e5'] }) });
+    await click('e7');
+    expect(el.querySelector('.selected')).toBeNull();
+  });
+
+  it('tapping another own piece reselects; tapping an empty non-target square deselects', async () => {
+    await setup({
+      interactive: ['w'],
+      legalTargets: targetsFrom({ e2: ['e4'], g1: ['f3', 'h3'] }),
+    });
+    await click('e2');
+    await click('g1');
+    expect(cell('g1').classList).toContain('selected');
+    expect(cell('e2').classList).not.toContain('selected');
+    expect(cell('f3').classList).toContain('target');
+    expect(cell('e4').classList).not.toContain('target');
+    await click('a5');
+    expect(el.querySelector('.selected')).toBeNull();
+    expect(moves).toEqual([]);
+  });
+
+  it('marks capture targets differently from empty targets', async () => {
+    const fen = 'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+    await setup({ fen, interactive: ['w'], legalTargets: targetsFrom({ e4: ['d5', 'e5'] }) });
+    await click('e4');
+    expect(cell('d5').classList).toContain('capture');
+    expect(cell('e5').classList).not.toContain('capture');
+    expect(cell('e5').classList).toContain('target');
+  });
+
+  it('highlights last move and check', async () => {
+    await setup({ lastMove: { from: 'e2', to: 'e4' }, checkSquare: 'e8' });
+    expect(cell('e2').classList).toContain('last');
+    expect(cell('e4').classList).toContain('last');
+    expect(cell('e8').classList).toContain('check');
+    expect(el.querySelectorAll('.check').length).toBe(1);
+  });
+
+  it('a pawn reaching the last rank opens the picker and emits the chosen promotion', async () => {
+    await setup({
+      fen: 'k7/4P3/8/8/8/8/8/4K3 w - - 0 1',
+      interactive: ['w'],
+      legalTargets: targetsFrom({ e7: ['e8'] }),
+    });
+    await click('e7');
+    await click('e8');
+    expect(moves).toEqual([]);
+    const picker = el.querySelector('chess-promotion-picker');
+    expect(picker).not.toBeNull();
+    expect(picker!.querySelectorAll('button[data-promo]').length).toBe(4);
+    picker!.querySelector<HTMLElement>('button[data-promo="n"]')!.click();
+    await fixture.whenStable();
+    expect(moves).toEqual([{ from: 'e7', to: 'e8', promotion: 'n' }]);
+    expect(el.querySelector('chess-promotion-picker')).toBeNull();
+  });
+
+  it('cancelling the promotion picker emits nothing', async () => {
+    await setup({
+      fen: 'k7/8/8/8/8/8/3p4/7K b - - 0 1',
+      interactive: ['b'],
+      legalTargets: targetsFrom({ d2: ['d1'] }),
+    });
+    await click('d2');
+    await click('d1');
+    const picker = el.querySelector('chess-promotion-picker')!;
+    picker
+      .querySelector<HTMLElement>('button[data-promo="q"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+    expect(el.querySelector('chess-promotion-picker')).toBeNull();
+    expect(moves).toEqual([]);
+  });
+
+  it('with rotateTop and orientation w, black pieces are rotated and white are not', async () => {
+    await setup({ rotateTop: true });
+    const black = [...el.querySelectorAll('.piece[data-piece^="b"]')];
+    const white = [...el.querySelectorAll('.piece[data-piece^="w"]')];
+    expect(black.length).toBe(16);
+    expect(black.every((p) => p.classList.contains('rotated'))).toBe(true);
+    expect(white.some((p) => p.classList.contains('rotated'))).toBe(false);
+    // the shadow layer is never rotated
+    expect(el.querySelectorAll('.shadow.rotated').length).toBe(0);
+  });
+
+  it('with rotateTop and orientation b, white pieces are the rotated ones', async () => {
+    await setup({ rotateTop: true, orientation: 'b' });
+    expect(el.querySelectorAll('.piece.rotated[data-piece^="w"]').length).toBe(16);
+    expect(el.querySelectorAll('.piece.rotated[data-piece^="b"]').length).toBe(0);
+  });
+
+  it('nothing is rotated without rotateTop', async () => {
+    await setup({});
+    expect(el.querySelectorAll('.piece.rotated').length).toBe(0);
+  });
+
+  it('keyboard: arrows move the focus ring, Enter selects and moves', async () => {
+    await setup({ interactive: ['w'], legalTargets: targetsFrom({ e2: ['e3', 'e4'] }) });
+    const grid = el.querySelector<HTMLElement>('[role="grid"]')!;
+    const key = async (k: string) => {
+      grid.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+      await fixture.whenStable();
+    };
+    // exactly one cell is tabbable
+    expect(el.querySelectorAll('[data-square][tabindex="0"]').length).toBe(1);
+    cell('e2').focus();
+    await fixture.whenStable();
+    await key('Enter');
+    expect(cell('e2').classList).toContain('selected');
+    await key('ArrowUp');
+    await key('ArrowUp');
+    expect(cell('e4').getAttribute('tabindex')).toBe('0');
+    expect(document.activeElement).toBe(cell('e4'));
+    await key(' ');
+    expect(moves).toEqual([{ from: 'e2', to: 'e4' }]);
+  });
+
+  it('drag and drop with pointer events emits the move', async () => {
+    await setup({ interactive: ['w'], legalTargets: targetsFrom({ e2: ['e3', 'e4'] }) });
+    const grid = el.querySelector<HTMLElement>('[role="grid"]')!;
+    grid.getBoundingClientRect = () => new DOMRect(0, 0, 800, 800);
+    const at = (sq: string) => {
+      const file = sq.charCodeAt(0) - 97;
+      const rank = Number(sq[1]);
+      return { clientX: file * 100 + 50, clientY: (8 - rank) * 100 + 50 };
+    };
+    const fire = (target: Element, type: string, sq: string) =>
+      target.dispatchEvent(
+        new MouseEvent(type, { bubbles: true, button: 0, ...at(sq) }) as unknown as PointerEvent,
+      );
+    fire(cell('e2'), 'pointerdown', 'e2');
+    fire(grid, 'pointermove', 'e3');
+    await fixture.whenStable();
+    expect(el.querySelector('.unit.dragging')).not.toBeNull();
+    fire(grid, 'pointermove', 'e4');
+    fire(grid, 'pointerup', 'e4');
+    await fixture.whenStable();
+    expect(moves).toEqual([{ from: 'e2', to: 'e4' }]);
+    expect(el.querySelector('.unit.dragging')).toBeNull();
+    // the click that follows a drag is not treated as a tap
+    grid.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.selected')).toBeNull();
+  });
+
+  it('a lostpointercapture from the touched piece (capture moving to the grid) does not cancel the drag', async () => {
+    await setup({ interactive: ['w'], legalTargets: targetsFrom({ e2: ['e3', 'e4'] }) });
+    const grid = el.querySelector<HTMLElement>('[role="grid"]')!;
+    grid.getBoundingClientRect = () => new DOMRect(0, 0, 800, 800);
+    const ev = (type: string, x: number, y: number) =>
+      new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
+    const unit = cell('e2').querySelector('.unit')!;
+    unit.dispatchEvent(ev('pointerdown', 450, 650));
+    grid.dispatchEvent(ev('pointermove', 450, 500));
+    unit.dispatchEvent(ev('lostpointercapture', 450, 500));
+    grid.dispatchEvent(ev('pointermove', 450, 450));
+    grid.dispatchEvent(ev('pointerup', 450, 450)); // e4
+    await fixture.whenStable();
+    expect(moves).toEqual([{ from: 'e2', to: 'e4' }]);
+  });
+
+  it('dropping on an illegal square emits nothing', async () => {
+    await setup({ interactive: ['w'], legalTargets: targetsFrom({ e2: ['e3', 'e4'] }) });
+    const grid = el.querySelector<HTMLElement>('[role="grid"]')!;
+    grid.getBoundingClientRect = () => new DOMRect(0, 0, 800, 800);
+    const ev = (type: string, x: number, y: number) =>
+      new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
+    cell('e2').dispatchEvent(ev('pointerdown', 450, 650));
+    grid.dispatchEvent(ev('pointermove', 450, 350));
+    grid.dispatchEvent(ev('pointerup', 450, 350)); // e5
+    await fixture.whenStable();
+    expect(moves).toEqual([]);
+  });
+
+  it('clears the selection when the fen changes', async () => {
+    await setup({ interactive: ['w'], legalTargets: targetsFrom({ e2: ['e4'] }) });
+    await click('e2');
+    fixture.componentRef.setInput(
+      'fen',
+      'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+    );
+    await fixture.whenStable();
+    expect(el.querySelector('.selected')).toBeNull();
+  });
+});
