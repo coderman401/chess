@@ -162,6 +162,59 @@ describe('BoardComponent', () => {
     expect(moves).toEqual([]);
   });
 
+  it('closes an open promotion picker when the side loses interactivity, and emits nothing', async () => {
+    await setup({
+      fen: 'k7/4P3/8/8/8/8/8/4K3 w - - 0 1',
+      interactive: ['w'],
+      legalTargets: targetsFrom({ e7: ['e8'] }),
+    });
+    await click('e7');
+    await click('e8');
+    const btn = el.querySelector<HTMLElement>('chess-promotion-picker button[data-promo="q"]')!;
+    fixture.componentRef.setInput('interactive', []);
+    await fixture.whenStable();
+    expect(el.querySelector('chess-promotion-picker')).toBeNull();
+    btn.click(); // a stale button (already detached) must not emit either
+    await fixture.whenStable();
+    expect(moves).toEqual([]);
+  });
+
+  it('clicking the backdrop cancels the promotion picker', async () => {
+    await setup({
+      fen: 'k7/4P3/8/8/8/8/8/4K3 w - - 0 1',
+      interactive: ['w'],
+      legalTargets: targetsFrom({ e7: ['e8'] }),
+    });
+    await click('e7');
+    await click('e8');
+    const picker = el.querySelector('chess-promotion-picker')!;
+    expect(picker.getAttribute('aria-modal')).toBe('true');
+    el.querySelector<HTMLElement>('.backdrop')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('chess-promotion-picker')).toBeNull();
+    expect(moves).toEqual([]);
+  });
+
+  it('promotion picker wraps Tab focus inside its choices', async () => {
+    await setup({
+      fen: 'k7/4P3/8/8/8/8/8/4K3 w - - 0 1',
+      interactive: ['w'],
+      legalTargets: targetsFrom({ e7: ['e8'] }),
+    });
+    await click('e7');
+    await click('e8');
+    const buttons = [...el.querySelectorAll<HTMLElement>('chess-promotion-picker button')];
+    buttons[3].focus();
+    buttons[3].dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }),
+    );
+    expect(document.activeElement).toBe(buttons[0]);
+    buttons[0].dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    expect(document.activeElement).toBe(buttons[3]);
+  });
+
   it('with rotateTop and orientation w, black pieces are rotated and white are not', async () => {
     await setup({ rotateTop: true });
     const black = [...el.querySelectorAll('.piece[data-piece^="b"]')];
@@ -269,6 +322,41 @@ describe('BoardComponent', () => {
     grid.dispatchEvent(ev('pointerup', 450, 350)); // e5
     await fixture.whenStable();
     expect(moves).toEqual([]);
+  });
+
+  it('pointercancel clears an active drag and emits nothing', async () => {
+    await setup({ interactive: ['w'], legalTargets: targetsFrom({ e2: ['e3', 'e4'] }) });
+    const grid = el.querySelector<HTMLElement>('[role="grid"]')!;
+    grid.getBoundingClientRect = () => new DOMRect(0, 0, 800, 800);
+    const ev = (type: string, x: number, y: number) =>
+      new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
+    cell('e2').dispatchEvent(ev('pointerdown', 450, 650));
+    grid.dispatchEvent(ev('pointermove', 450, 450));
+    await fixture.whenStable();
+    expect(el.querySelector('.unit.dragging')).not.toBeNull();
+    grid.dispatchEvent(ev('pointercancel', 450, 450));
+    await fixture.whenStable();
+    expect(el.querySelector('.unit.dragging')).toBeNull();
+    grid.dispatchEvent(ev('pointerup', 450, 450));
+    await fixture.whenStable();
+    expect(moves).toEqual([]);
+  });
+
+  it('ignores a second pointer while a press is active', async () => {
+    await setup({ interactive: ['w'], legalTargets: targetsFrom({ e2: ['e4'], d2: ['d4'] }) });
+    const grid = el.querySelector<HTMLElement>('[role="grid"]')!;
+    grid.getBoundingClientRect = () => new DOMRect(0, 0, 800, 800);
+    const ev = (type: string, x: number, y: number, pointerId: number) => {
+      const e = new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
+      Object.defineProperty(e, 'pointerId', { value: pointerId });
+      return e;
+    };
+    cell('e2').dispatchEvent(ev('pointerdown', 450, 650, 1));
+    cell('d2').dispatchEvent(ev('pointerdown', 350, 650, 2)); // second finger
+    grid.dispatchEvent(ev('pointermove', 450, 450, 1));
+    grid.dispatchEvent(ev('pointerup', 450, 450, 1)); // e4
+    await fixture.whenStable();
+    expect(moves).toEqual([{ from: 'e2', to: 'e4' }]);
   });
 
   it('clears the selection when the fen changes', async () => {

@@ -80,7 +80,7 @@
       <chess-promotion-picker
         [color]="p.color"
         [rotated]="rotateTop() && p.color !== orientation()"
-        [class.reverse]="pickerPos()!.reverse"
+        [reverse]="pickerPos()!.reverse"
         [style.left]="pickerPos()!.left"
         [style.top]="pickerPos()!.top"
         (pointerdown)="$event.stopPropagation()"

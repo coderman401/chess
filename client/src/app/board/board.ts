@@ -91,7 +91,10 @@ export class BoardComponent {
   readonly legalTargets = input<(square: string) => string[]>(() => []);
   readonly lastMove = input<{ from: string; to: string } | null>(null);
   readonly checkSquare = input<string | null>(null);
-  /** Pass & play: draw the pieces of the side at the top rotated 180° (shadows stay put). */
+  /**
+   * Pass & play: draw the pieces of the side at the top rotated 180°. Their shadow layer is not
+   * rotated; it moves to the top edge of the square, where the rotated piece's base is.
+   */
   readonly rotateTop = input(false);
 
   readonly move = output<MoveInput>();
@@ -172,12 +175,20 @@ export class BoardComponent {
       const board = this.board();
       untracked(() => this.onPositionChange(board));
     });
-    // A side that may no longer move cannot keep a selection.
+    // A side that may no longer move (flag fall, resign, lock) keeps neither a selection nor an
+    // open promotion picker.
     effect(() => {
       const allowed = this.interactive();
-      const sel = untracked(this.selected);
-      const piece = sel ? untracked(this.board).get(sel) : undefined;
-      if (piece && !allowed.includes(piece[0] as Color)) untracked(() => this.selected.set(null));
+      untracked(() => {
+        const sel = this.selected();
+        const piece = sel ? this.board().get(sel) : undefined;
+        if (piece && !allowed.includes(piece[0] as Color)) this.selected.set(null);
+        const promo = this.promotion();
+        if (promo && !allowed.includes(promo.color)) {
+          this.promotion.set(null);
+          this.draggedMove = null;
+        }
+      });
     });
   }
 
@@ -250,8 +261,8 @@ export class BoardComponent {
 
   protected onPromotion(choice: Promotion): void {
     const p = this.promotion();
-    if (!p) return;
     this.promotion.set(null);
+    if (!p || !this.interactive().includes(p.color)) return;
     this.focusSquare(p.to);
     this.move.emit({ from: p.from, to: p.to, promotion: choice });
   }
@@ -266,6 +277,7 @@ export class BoardComponent {
   // ---- pointer -------------------------------------------------------------------------------
 
   protected onPointerDown(ev: PointerEvent): void {
+    if (this.press) return; // one pointer at a time: a second finger is ignored
     this.suppressClick = false;
     if (ev.button !== 0) return;
     const square = this.squareFromEvent(ev);

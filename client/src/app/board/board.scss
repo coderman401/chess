@@ -31,20 +31,22 @@
 
 .sq {
   position: relative;
-  background: var(--board-dark);
+  background-color: var(--board-dark);
+  // Highlight layers combine: the check glow is drawn over the selection / last-move tint.
+  background-image: var(--chk, none), var(--tint, none);
   outline: none;
 
   &.light {
-    background: var(--board-light);
+    background-color: var(--board-light);
   }
   &.last {
-    background-image: linear-gradient(color-mix(in srgb, var(--hl) 24%, transparent) 0 0);
+    --tint: linear-gradient(color-mix(in srgb, var(--hl) 24%, transparent) 0 0);
   }
   &.selected {
-    background-image: linear-gradient(color-mix(in srgb, var(--hl) 42%, transparent) 0 0);
+    --tint: linear-gradient(color-mix(in srgb, var(--hl) 42%, transparent) 0 0);
   }
   &.check {
-    background-image: radial-gradient(
+    --chk: radial-gradient(
       circle,
       var(--danger) 0,
       color-mix(in srgb, var(--danger) 55%, transparent) 45%,

@@ -2,11 +2,13 @@
   Original piece set: chunky, rounded, flat "toy" pieces, mostly front-on, each standing on a
   small rounded pedestal with one highlight shape. Drawn on a 100×100 viewBox with the art
   between y≈10 and y≈88 so a piece fits inside its square. The oval ground shadow is NOT part
-  of the art: the board draws it as a separate layer so rotated pieces keep it at the bottom.
+  of the art: the board draws it as a separate, unrotated layer at the piece's base (the bottom
+  edge of the square, or the top edge for pieces drawn rotated by rotateTop).
 
   Every colour comes from a CSS variable (with the light-theme value as fallback) so the
   dark theme can retune the set. Black pieces' outline uses --piece-black-line, which falls back
-  to the body colour (light theme: no visible outline; dark theme: a light rim). No ids are used: many copies of each piece share a document.
+  to the body colour (light theme: no visible outline; dark theme: a light rim). No ids are
+  used: many copies of each piece share a document.
 
   Drawing order per piece:
     1. outline – every silhouette shape, filled + stroked in the line colour (round joins), so

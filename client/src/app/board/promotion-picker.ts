@@ -24,7 +24,9 @@ const CHOICES: Promotion[] = ['q', 'r', 'b', 'n'];
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     role: 'dialog',
+    'aria-modal': 'true',
     'aria-label': 'Choose a piece to promote to',
+    '[class.reverse]': 'reverse()',
     '(keydown)': 'onKey($event)',
   },
   template: `
@@ -94,6 +96,8 @@ export class PromotionPickerComponent {
   readonly color = input<Color>('w');
   /** Draw the choices upside down (Pass & play, side at the top). */
   readonly rotated = input(false);
+  /** Queen at the bottom (promotion square on the bottom rank). */
+  readonly reverse = input(false);
   readonly pick = output<Promotion>();
   readonly cancel = output<void>();
 
@@ -123,13 +127,18 @@ export class PromotionPickerComponent {
       this.cancel.emit();
       return;
     }
-    if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
-    ev.preventDefault();
-    ev.stopPropagation();
     const buttons = this.buttons();
     const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    const reversed = this.host.nativeElement.classList.contains('reverse');
-    const step = (ev.key === 'ArrowDown') !== reversed ? 1 : -1;
+    let step: number;
+    if (ev.key === 'Tab') {
+      step = ev.shiftKey ? -1 : 1; // keep focus inside the dialog (DOM order)
+    } else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+      step = (ev.key === 'ArrowDown') !== this.reverse() ? 1 : -1; // visual order
+    } else {
+      return;
+    }
+    ev.preventDefault();
+    ev.stopPropagation();
     buttons[(i + step + buttons.length) % buttons.length]?.focus();
   }
 
