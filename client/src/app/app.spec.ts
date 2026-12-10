@@ -40,7 +40,26 @@ describe('App shell', () => {
     expect(text).toContain('Online');
   });
 
+  afterEach(() => {
+    try { localStorage.clear(); } catch { /* ignore */ }
+    document.documentElement.setAttribute('data-theme', 'light');
+  });
+
+  it('toggles the sound button state with a fixed label', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const btn = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="sound-toggle"]')!;
+    expect(btn.getAttribute('aria-label')).toBe('Sound');
+    expect(btn.getAttribute('aria-pressed')).toBe('true');
+    btn.click();
+    await fixture.whenStable();
+    expect(btn.getAttribute('aria-label')).toBe('Sound');
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('toggles the theme on <html> and remembers it', async () => {
+    localStorage.clear();
+    document.documentElement.setAttribute('data-theme', 'light');
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const btn = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="theme-toggle"]')!;
