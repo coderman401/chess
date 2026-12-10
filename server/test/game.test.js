@@ -176,6 +176,6 @@ test('publicState never contains player ids or socket ids', () => {
   for (const secret of [host.id, host.socketId, guest.id, guest.socketId]) assert.ok(!json.includes(secret));
   const s = publicState(r, 3000);
   assert.deepEqual(s.players.w, { name: 'Alice', connected: true, awaySince: null, score: 0 });
-  assert.equal(s.clockRunning, true);
+  assert.equal(s.clockRunning, false); // clock starts on first move
   assert.equal(s.serverNow, 3000);
 });

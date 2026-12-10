@@ -1,7 +1,7 @@
 // Pure, framework-free chess room logic. The server is authoritative:
 // every move is validated here (via chess.js), so clients can never cheat.
 import { Chess } from 'chess.js';
-import { checkFlag, remaining } from './clock.js';
+import { checkFlag, chargeMove, clockRunning, remaining } from './clock.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
 export const MAX_NAME_LENGTH = 24;
@@ -162,7 +162,7 @@ export function playMove(room, color, input, now) {
   if (move.promotion) record.promotion = move.promotion;
   g.moves.push(record);
   g.drawOffer = null;
-  g.turnStartedAt = now;
+  chargeMove(room, color, now);
 
   if (chess.isCheckmate()) finishGame(room, color, 'checkmate');
   else if (chess.isStalemate()) finishGame(room, null, 'stalemate');
@@ -181,7 +181,6 @@ export function publicState(room, now) {
   const pub = (p) => (p
     ? { name: p.name, connected: p.connected, awaySince: p.disconnectedAt, score: p.score }
     : null);
-  const clockRunning = g.status === 'playing' && g.clocks !== null;
   return {
     id: room.id,
     gameNumber: room.gameNumber,
@@ -192,7 +191,7 @@ export function publicState(room, now) {
     status: g.status,
     result: g.result,
     clocks: g.clocks ? { w: remaining(room, 'w', now), b: remaining(room, 'b', now) } : null,
-    clockRunning,
+    clockRunning: clockRunning(room),
     serverNow: now,
     players: { w: pub(room.players.w), b: pub(room.players.b) },
     draws: room.draws,
