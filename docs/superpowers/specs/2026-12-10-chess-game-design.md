@@ -166,7 +166,13 @@ Online rooms keep their own score in the room.
 - UI controls come from `@thehoperitual/ui` (buttons, button toggle / segmented control, cards,
   dialog, confirm dialog, toast, input, select, badge, avatar, switch, tooltip) instead of
   Angular Material. Theme: a custom theme for the library matching XO's cyan/lime brand.
-- **Board**, from the reference image:
+- **Board**, from the reference image `docs/reference/board-style-reference.png`
+  (style reference only — draw original pieces, don't trace it):
+  - Each piece fits inside its own square (about 80% of the square's height); no overlap into
+    neighbouring squares, so no per-rank stacking is needed. Mostly front-on with a slight
+    toy-like volume; no faces (the knight has a small eye, as in the reference).
+  - The oval shadow is a separate layer at the bottom of the square, not part of the piece art,
+    so rotated pieces (Pass & play) still have their shadow under them.
   - Light squares `#ffffff`, dark squares `#f2f4f5`, frame `#e7eced`.
   - Black pieces: body `#616161`, highlight `#888888`.
   - White pieces: body `#d8e4ec`, outline `#9bb0bb`.
@@ -199,6 +205,17 @@ Server → client: `roomState` with the full public state: FEN, move history (SA
 turn, status, result `{ winner, reason }`, clocks `{ w, b, turnStartedAt, serverNow }`,
 time control, players `{ name, connected, disconnectedAt }`, pending draw offer, rematch flags,
 scores, game number.
+
+## Calls made by Claude during review (check these)
+
+- Threefold repetition and the 50-move rule **end the game automatically** as a draw (no "claim" button).
+- **Undo doesn't give back time:** clocks keep what they had at the moment of the undo.
+- **Computer and Pass & play games survive a reload:** the game in progress (moves, clocks,
+  settings) is saved in `localStorage` and restored. A running clock is paused while the page is closed.
+- **Disconnect detection on Vercel:** a player counts as disconnected when their socket disconnects
+  *or* they haven't been seen for a short heartbeat window (e.g. 15 s), tracked in Redis,
+  so a killed function instance can't leave a ghost "connected" player.
+- `playerId` is a random id stored in `localStorage`, like XO.
 
 ## Left to the builder
 
