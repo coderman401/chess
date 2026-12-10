@@ -46,7 +46,7 @@ const makePlayer = (p, now) => ({
   left: false,
 });
 
-export function freshGame(room) {
+export function freshGame() {
   return {
     moves: [],
     status: 'waiting',
@@ -59,7 +59,7 @@ export function freshGame(room) {
 }
 
 export function startGame(room, now) {
-  room.game = freshGame(room);
+  room.game = freshGame();
   room.game.status = 'playing';
   room.game.turnStartedAt = now;
   if (room.timeControlMs != null) {
@@ -78,7 +78,7 @@ export function createRoom(id, host, timeControlMinutes, now) {
     closedReason: null,
     game: null,
   };
-  room.game = freshGame(room);
+  room.game = freshGame();
   return room;
 }
 
@@ -168,6 +168,7 @@ export function playMove(room, color, input, now) {
   else if (chess.isStalemate()) finishGame(room, null, 'stalemate');
   else if (chess.isThreefoldRepetition()) finishGame(room, null, 'threefold');
   else if (chess.isInsufficientMaterial()) finishGame(room, null, 'insufficient');
+  // isDraw() here can only mean the fifty-move rule (other draws are handled above).
   else if (chess.isDraw()) finishGame(room, null, 'fifty-move');
 
   return { flagged: false };

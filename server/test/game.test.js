@@ -142,10 +142,15 @@ test('insufficient material ends as a draw', () => {
   assert.deepEqual(r.game.result, { winner: null, reason: 'insufficient' });
 });
 
-test('fifty-move reason is recorded as a draw', () => {
+test('fifty-move rule ends as a draw (100 quiet plies, no threefold)', () => {
   const r = started();
-  finishGame(r, null, 'fifty-move');
-  assert.equal(r.game.result.reason, 'fifty-move');
+  // 100 plies of non-pawn, non-capture moves; no position repeats.
+  const quiet = ["g1h3","b8a6","h3f4","a8b8","f4h3","g8f6","h1g1","a6b4","b1c3","f6g8","c3e4","b4c6","a1b1","c6d4","g1h1","d4b3","e4c5","b8a8","c5a6","a8b8","h3g5","b3a1","g5e4","g8f6","e4c5","f6e4","a6b4","e4f6","c5e4","f6g8","b4c6","g8f6","e4c5","f6e4","c6e5","e4f6","e5g6","f6e4","h1g1","a1b3","c5a4","e4g3","a4c3","b8a8","g6e5","b3d4","e5c4","d4b3","c3d5","b3a5","b1a1","g3e4","c4b6","h8g8","b6c4","g8h8","d5f4","h8g8","c4e3","e4c3","f4d5","a5b3","g1h1","c3a4","h1g1","a4c5","d5c3","b3d4","a1b1","d4b3","e3f5","c5a6","f5h6","a6b4","g1h1","b4a6","h6g4","a6b8","g4h6","b8c6","h6f5","b3a1","f5h6","a8b8","h6f5","a1b3","c3a4","b3a5","h1g1","c6b4","a4c3","a5b3","c3b5","b3a5","b1a1","b4a6","b5c3","a5c6","c3b5","g8h8"];
+  play(r, quiet.slice(0, 99));
+  assert.equal(r.game.status, 'playing');
+  play(r, quiet.slice(99));
+  assert.deepEqual(r.game.result, { winner: null, reason: 'fifty-move' });
+  assert.equal(r.draws, 1);
 });
 
 test('move after game over gets GAME_OVER; before opponent joins gets WAITING', () => {
