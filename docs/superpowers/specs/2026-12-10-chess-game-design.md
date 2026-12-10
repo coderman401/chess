@@ -1,7 +1,7 @@
 # Chess — design
 
 Date: 2026-12-10
-Status: draft for approval
+Status: ready for approval
 
 ## Intent
 
@@ -86,7 +86,7 @@ No server cost.
 | Computer — Hard | default 15 min; editable: 5 / 10 / 15 / 20 / 30 |
 | Computer — Expert | default 10 min; editable: 5 / 10 / 15 / 20 / 30 |
 | Pass & play | before the game: **Free time** or **Clock** → 3 / 5 / 10 / 15 / 30 min each |
-| Online | room creator chooses **Free time** or **Clock** → 3 / 5 / 10 / 15 / 30 min each, *before* the code is shown; the joiner sees the time control |
+| Online | room creator chooses **Free time** or **Clock** → 3 / 5 / 10 / 15 / 30 min each, *before* the code is shown. The joiner gets no preview or choice: `joinGame` seats them directly and they see the time control on the clocks once the board appears |
 
 - Vs computer **only the human's clock counts** (and is shown); the computer replies in about a second
   or two. Human flags → loss.
@@ -131,6 +131,13 @@ Online:
 - At game end: **Rematch** — the game restarts when both players press it; colours swap; same time control.
 - No undo.
 - Leave room (confirm).
+- **Leaving or abandoning (decided by Kishan):** if a player leaves the room or is ruled abandoned
+  during a game, the **other player wins** and it counts in the room score. Leaving after a game
+  has ended doesn't change any result.
+- After a leave, the room is closed: the remaining player sees "Your friend left" and a button to
+  start a new room; nobody else can take the empty seat with the code. A player ruled abandoned
+  who reconnects gets their seat back, sees the result, and can Rematch if the friend is still
+  there. (Claude's call.)
 - Room creator plays White in the first game.
 
 ### Online flow (mirrors XO)
