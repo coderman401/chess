@@ -72,11 +72,12 @@ export function leaveRoom(room, color, now) {
 }
 
 export function markSeen(room, color, now) {
-  room.players[color].lastSeen = now;
+  if (room.players[color]) room.players[color].lastSeen = now;
 }
 
 export function markDisconnected(room, color, now) {
   const p = room.players[color];
+  if (!p) return;
   if (p.connected) p.disconnectedAt = now;
   p.connected = false;
 }

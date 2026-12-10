@@ -254,3 +254,10 @@ test('abandoned player can rejoin, sees result, and rematch works if room open',
   assert.equal(r.gameNumber, 2);
   assert.equal(r.players.b.id, 'h');
 });
+
+test('markSeen and markDisconnected ignore an empty seat', () => {
+  const r = createRoom('ABCDEF', host, null, 0);
+  assert.doesNotThrow(() => markSeen(r, 'b', 5));
+  assert.doesNotThrow(() => markDisconnected(r, 'b', 5));
+  assert.equal(r.players.b, null);
+});
