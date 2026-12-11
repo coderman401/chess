@@ -5,6 +5,8 @@
   container-type: inline-size;
   --hl: var(--kin-color-primary, #00bcd4);
   --hl-strong: var(--kin-color-primary-edge, #0096aa);
+  // Warm sand tint for the last move and the selected square (reads on light and dark boards).
+  --hl-square: #e3b95f;
   --danger: var(--kin-color-danger, #ff4b4b);
   user-select: none;
   -webkit-user-select: none;
@@ -40,10 +42,10 @@
     background-color: var(--board-light);
   }
   &.last {
-    --tint: linear-gradient(color-mix(in srgb, var(--hl) 24%, transparent) 0 0);
+    --tint: linear-gradient(color-mix(in srgb, var(--hl-square) 34%, transparent) 0 0);
   }
   &.selected {
-    --tint: linear-gradient(color-mix(in srgb, var(--hl) 42%, transparent) 0 0);
+    --tint: linear-gradient(color-mix(in srgb, var(--hl-square) 52%, transparent) 0 0);
   }
   &.check {
     --chk: radial-gradient(
