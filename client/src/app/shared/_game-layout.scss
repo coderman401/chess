@@ -1,0 +1,99 @@
+// Shared game-page layout (Computer, Pass & play, Online): a board column (player cards around
+// the board) and a 300px side column of panels; on phones the side column moves under the board
+// with the action buttons first.
+//
+// `$reserve` is the vertical space kept for everything above and below the board, so the board
+// column fits one desktop screen. Each page orders its own player cards inside `.play`.
+@mixin game-layout($reserve: 280px) {
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 20px 28px;
+    align-items: start;
+  }
+
+  .play {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    max-width: max(320px, calc(100dvh - #{$reserve}));
+    justify-self: center;
+  }
+
+  .board-card {
+    order: 2;
+    padding: 8px;
+    background: var(--card);
+    border: var(--edge) solid var(--line);
+    border-bottom-width: var(--lip);
+    border-radius: var(--r-lg);
+  }
+
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .panel {
+    --kin-card-border-radius: var(--r-lg);
+  }
+  .panel ::ng-deep .kin-card--content {
+    display: grid;
+    gap: 8px;
+    padding: 14px;
+  }
+
+  .label {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+
+    &:first-child {
+      margin-top: 0;
+    }
+  }
+
+  .moves {
+    --move-list-height: 168px;
+  }
+
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+
+    button {
+      width: 100%;
+      white-space: nowrap;
+    }
+    [data-testid='new-game'] {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .play {
+      max-width: none;
+    }
+    .board-card {
+      padding: 4px;
+    }
+    .moves {
+      --move-list-height: 140px;
+    }
+    // the game buttons come straight under the board
+    .actions {
+      order: -1;
+    }
+  }
+}

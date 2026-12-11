@@ -1,3 +1,5 @@
+@use '../../shared/game-layout' as game;
+
 :host {
   display: block;
 }
@@ -51,71 +53,15 @@
   }
 }
 
-// ---- game: board column + side column; on phones the side column moves under the board -------
+// ---- game ------------------------------------------------------------------------------------
 
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 20px 28px;
-  align-items: start;
-}
-
-.play {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 100%;
-  min-width: 0;
-  // Keep the board and both cards within one desktop screen.
-  max-width: max(320px, calc(100dvh - 280px));
-  justify-self: center;
-}
+@include game.game-layout($reserve: 280px);
 
 .top {
   order: 1;
 }
-.board-card {
-  order: 2;
-}
 chess-player-card:not(.top) {
   order: 3;
-}
-
-.board-card {
-  padding: 8px;
-  background: var(--card);
-  border: var(--edge) solid var(--line);
-  border-bottom-width: var(--lip);
-  border-radius: var(--r-lg);
-}
-
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-}
-
-.panel {
-  --kin-card-border-radius: var(--r-lg);
-}
-.panel ::ng-deep .kin-card--content {
-  display: grid;
-  gap: 8px;
-  padding: 14px;
-}
-
-.label {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-
-  &:first-child {
-    margin-top: 0;
-  }
 }
 
 .status-row {
@@ -154,42 +100,5 @@ chess-player-card:not(.top) {
 
   kin-icon {
     font-size: 18px;
-  }
-}
-
-.moves {
-  --move-list-height: 168px;
-}
-
-.actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-
-  button {
-    width: 100%;
-    white-space: nowrap;
-  }
-  [data-testid='new-game'] {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 760px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .play {
-    max-width: none;
-  }
-  .board-card {
-    padding: 4px;
-  }
-  .moves {
-    --move-list-height: 140px;
-  }
-  // the game buttons come straight under the board
-  .actions {
-    order: -1;
   }
 }
