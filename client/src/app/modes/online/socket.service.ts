@@ -28,6 +28,11 @@ interface Saved {
   room: string;
 }
 
+/** The server's player id format; `newPlayerId()` always matches it. */
+const PLAYER_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+
+const other = (c: Color): Color => (c === 'w' ? 'b' : 'w');
+
 const newPlayerId = (): string =>
   globalThis.crypto?.randomUUID?.() ??
   Array.from({ length: 24 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
@@ -51,6 +56,8 @@ export class SocketService {
   private socket: SocketLike | null = null;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private hasConnected = false;
+  /** Our colour in game `game` of the current room; colours swap on every rematch. */
+  private seat: { color: Color; game: number } | null = null;
   /** Kept for the whole tab session so the same id is reused across rooms. */
   private playerId = this._saved()?.playerId ?? newPlayerId();
 
@@ -126,16 +133,22 @@ export class SocketService {
     playerName: string,
     timeControl: TimeControl,
   ): Promise<Ack<{ room: PublicRoomState; you: Color; playerId: string }>> {
-    const r = await this.send<{ room: PublicRoomState; you: Color; playerId: string }>('createGame', {
-      playerName,
-      playerId: this.playerId,
-      timeControl,
-    });
+    const r = await this.send<{ room: PublicRoomState; you: Color; playerId: string }>(
+      'createGame',
+      {
+        playerName,
+        playerId: this.playerId,
+        timeControl,
+      },
+    );
     if (r.ok) this.enter(r.room, r.you);
     return r;
   }
 
-  async joinGame(playerName: string, code: string): Promise<Ack<{ room: PublicRoomState; you: Color }>> {
+  async joinGame(
+    playerName: string,
+    code: string,
+  ): Promise<Ack<{ room: PublicRoomState; you: Color }>> {
     const r = await this.send<{ room: PublicRoomState; you: Color }>('joinGame', {
       playerName,
       playerId: this.playerId,
@@ -186,9 +199,11 @@ export class SocketService {
 
   private async rejoin(saved: Saved): Promise<void> {
     const r = await this.send<{ room: PublicRoomState; you: Color }>('rejoin', saved);
+    // A late answer for a session that was left or replaced (new game) in the meantime.
+    if (this._saved() !== saved) return;
     if (r.ok) {
+      this.seat = { color: r.you, game: r.room.gameNumber };
       this.applyState(r.room);
-      this._you.set(r.you);
     } else if (r.code === 'NOT_IN_ROOM' || r.code === 'ROOM_NOT_FOUND') {
       this.clearSession();
     }
@@ -196,8 +211,8 @@ export class SocketService {
 
   /** The ack's `room` is the full public state (same shape as `roomState`), not just the code. */
   private enter(state: PublicRoomState, you: Color): void {
+    this.seat = { color: you, game: state.gameNumber };
     this.applyState(state);
-    this._you.set(you);
     this.save({ playerId: this.playerId, room: state.id });
     this.syncHeartbeat();
   }
@@ -205,12 +220,15 @@ export class SocketService {
   private applyState(st: PublicRoomState): void {
     this._serverOffset.set(st.serverNow - Date.now());
     this._room.set(st);
+    const seat = this.seat;
+    if (seat) this._you.set((st.gameNumber - seat.game) % 2 ? other(seat.color) : seat.color);
     this.syncHeartbeat();
   }
 
   private clearSession(): void {
     this._room.set(null);
     this._you.set(null);
+    this.seat = null;
     this._saved.set(null);
     this.stopHeartbeat();
     try {
@@ -256,7 +274,12 @@ export class SocketService {
   private load(): Saved | null {
     try {
       const v = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
-      return v && typeof v.playerId === 'string' && typeof v.room === 'string' ? v : null;
+      return v &&
+        typeof v.playerId === 'string' &&
+        PLAYER_ID_RE.test(v.playerId) &&
+        typeof v.room === 'string'
+        ? v
+        : null;
     } catch {
       return null;
     }

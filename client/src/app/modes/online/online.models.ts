@@ -35,5 +35,4 @@ export interface PublicRoomState {
 export type Connection = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'offline';
 
 export type Ack<T> =
-  | ({ ok: true } & T)
-  | { ok: false; code: string; error: string; retryInMs?: number | null };
+  ({ ok: true } & T) | { ok: false; code: string; error: string; retryInMs?: number | null };

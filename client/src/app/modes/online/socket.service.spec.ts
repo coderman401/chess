@@ -113,7 +113,10 @@ describe('SocketService', () => {
   });
 
   it('rejoins on (re)connect when a session is saved, and clears it on NOT_IN_ROOM', async () => {
-    localStorage.setItem('chess.online', JSON.stringify({ playerId: 'player-12345', room: 'ABCD' }));
+    localStorage.setItem(
+      'chess.online',
+      JSON.stringify({ playerId: 'player-12345', room: 'ABCD' }),
+    );
     setup();
     expect(svc.hasSavedSession).toBe(true);
     svc.connect();
@@ -195,5 +198,78 @@ describe('SocketService', () => {
     const p = svc.claimAbandon();
     sock.of('claimAbandon')[0].ack!({ ok: false, code: 'NOT_YET', error: 'x', retryInMs: null });
     expect(await p).toEqual({ ok: false, code: 'NOT_YET', error: 'x', retryInMs: null });
+  });
+  it('ignores a rejoin ack that arrives after leave()', async () => {
+    localStorage.setItem(
+      'chess.online',
+      JSON.stringify({ playerId: 'player-12345', room: 'ABCD' }),
+    );
+    setup();
+    svc.connect();
+    sock.fire('connect');
+    const l = svc.leave();
+    sock.of('leaveGame')[0].ack!({ ok: true });
+    await l;
+    sock.of('rejoin')[0].ack!({ ok: true, room: state(), you: 'b' });
+    await Promise.resolve();
+    expect(svc.room()).toBeNull();
+    expect(svc.you()).toBeNull();
+    expect(svc.hasSavedSession).toBe(false);
+  });
+
+  it('ignores a rejoin ack for a session replaced by a new game', async () => {
+    localStorage.setItem(
+      'chess.online',
+      JSON.stringify({ playerId: 'player-12345', room: 'ABCD' }),
+    );
+    setup();
+    svc.connect();
+    sock.fire('connect');
+    const p = svc.createGame('Ann', null);
+    sock.of('createGame')[0].ack!({
+      ok: true,
+      room: state({ id: 'NEWONE' }),
+      you: 'w',
+      playerId: 'player-12345',
+    });
+    await p;
+    sock.of('rejoin')[0].ack!({ ok: true, room: state({ id: 'ABCD' }), you: 'b' });
+    await Promise.resolve();
+    expect(svc.room()?.id).toBe('NEWONE');
+    expect(svc.you()).toBe('w');
+  });
+
+  it('replaces a stored playerId that does not match the id format', async () => {
+    localStorage.setItem('chess.online', JSON.stringify({ playerId: 'bad id!', room: 'ABCD' }));
+    setup();
+    expect(svc.hasSavedSession).toBe(false);
+    svc.connect();
+    sock.fire('connect');
+    expect(sock.of('rejoin').length).toBe(0);
+    void svc.createGame('Ann', 5);
+    const id = sock.of('createGame')[0].payload.playerId;
+    expect(id).not.toBe('bad id!');
+    expect(id).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+  });
+
+  it('swaps you() when a rematch starts the next game', async () => {
+    setup();
+    svc.connect();
+    sock.fire('connect');
+    const p = svc.createGame('Ann', 5);
+    sock.of('createGame')[0].ack!({
+      ok: true,
+      room: state({ gameNumber: 1 }),
+      you: 'w',
+      playerId: 'x',
+    });
+    await p;
+    expect(svc.you()).toBe('w');
+    sock.fire('roomState', state({ gameNumber: 2 }));
+    expect(svc.you()).toBe('b');
+    sock.fire('roomState', state({ gameNumber: 2, moves: [{ san: 'e4', from: 'e2', to: 'e4' }] }));
+    expect(svc.you()).toBe('b');
+    sock.fire('roomState', state({ gameNumber: 3 }));
+    expect(svc.you()).toBe('w');
   });
 });
