@@ -129,17 +129,18 @@
   }
 }
 
+// sized to the pieces' elliptical foot, peeking out just below it
 .shadow {
   position: absolute;
-  left: 15%;
-  right: 15%;
-  bottom: 4%;
-  height: 14%;
+  left: 18%;
+  right: 18%;
+  bottom: 2.5%;
+  height: 13%;
   border-radius: 50%;
   background: var(--piece-shadow);
   // rotated (top-side) pieces stand on the top edge: the unrotated shadow moves there
   &.top {
-    top: 4%;
+    top: 2.5%;
     bottom: auto;
   }
 }
