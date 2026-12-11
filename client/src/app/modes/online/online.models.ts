@@ -22,6 +22,8 @@ export interface PublicRoomState {
   /** Remaining ms per colour as of `serverNow`, or null when untimed. */
   clocks: { w: number; b: number } | null;
   clockRunning: boolean;
+  /** Server time (ms) the side to move started its turn; null before the game starts. */
+  turnStartedAt: number | null;
   /** Server clock (ms since epoch) when this state was produced. */
   serverNow: number;
   players: { w: PublicPlayer | null; b: PublicPlayer | null };

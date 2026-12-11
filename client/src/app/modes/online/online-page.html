@@ -138,6 +138,7 @@
                 size="sm"
                 color="primary"
                 data-testid="accept-draw"
+                [disabled]="!connected()"
                 (click)="respondDraw(true)"
               >
                 Accept
@@ -149,6 +150,7 @@
                 variant="outlined"
                 color="neutral"
                 data-testid="decline-draw"
+                [disabled]="!connected()"
                 (click)="respondDraw(false)"
               >
                 Decline
@@ -166,6 +168,7 @@
               size="sm"
               color="primary"
               data-testid="new-room"
+              [disabled]="!connected()"
               (click)="newRoom()"
             >
               New room
@@ -190,7 +193,7 @@
             variant="outlined"
             color="neutral"
             data-testid="offer-draw"
-            [disabled]="!playing() || room()!.drawOffer !== null"
+            [disabled]="!connected() || !playing() || room()!.drawOffer !== null"
             (click)="offerDraw()"
           >
             <kin-icon>handshake</kin-icon> {{ drawOffered() ? 'Draw offered' : 'Offer draw' }}
@@ -202,7 +205,7 @@
             variant="outlined"
             color="danger"
             data-testid="resign"
-            [disabled]="!playing()"
+            [disabled]="!connected() || !playing()"
             (click)="resign()"
           >
             <kin-icon>flag</kin-icon> Resign
@@ -226,6 +229,7 @@
             variant="outlined"
             color="neutral"
             data-testid="leave"
+            [disabled]="!connected()"
             (click)="leaveRoom()"
           >
             <kin-icon>logout</kin-icon> Leave room

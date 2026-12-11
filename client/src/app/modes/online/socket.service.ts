@@ -58,6 +58,8 @@ export class SocketService {
   private hasConnected = false;
   /** Our colour in game `game` of the current room; colours swap on every rematch. */
   private seat: { color: Color; game: number } | null = null;
+  /** The rejoin in flight, if any: leave() waits for it so the server has seated us first. */
+  private rejoining: Promise<void> | null = null;
   /** Kept for the whole tab session so the same id is reused across rooms. */
   private playerId = this._saved()?.playerId ?? newPlayerId();
 
@@ -101,7 +103,12 @@ export class SocketService {
       this._connection.set('connected');
       this.syncHeartbeat();
       const saved = this._saved();
-      if (saved) void this.rejoin(saved);
+      if (saved) {
+        const p = this.rejoin(saved).finally(() => {
+          if (this.rejoining === p) this.rejoining = null;
+        });
+        this.rejoining = p;
+      }
     });
     s.on('disconnect', (reason: string) => {
       this.stopHeartbeat();
@@ -118,7 +125,11 @@ export class SocketService {
     });
     s.io.on('reconnect_attempt', () => this._connection.set('reconnecting'));
     s.io.on('reconnect_failed', () => this._connection.set('offline'));
-    s.on('roomState', (st: PublicRoomState) => this.applyState(st));
+    s.on('roomState', (st: PublicRoomState) => {
+      // Only for the room we are in: a broadcast can still arrive after leave() or before the
+      // ack of a create/join/rejoin that switched rooms.
+      if (st.id === this._saved()?.room) this.applyState(st);
+    });
   }
 
   disconnect(): void {
@@ -180,9 +191,14 @@ export class SocketService {
     return this.send('claimAbandon');
   }
 
+  /**
+   * Leaves the room. On a failed ack (offline, no answer) the session is kept: the server
+   * never heard it, so the player is still seated and the game goes on.
+   */
   async leave(): Promise<Ack<object>> {
+    if (this.rejoining) await this.rejoining; // a leave the server gets before the rejoin is lost
     const r = await this.send<object>('leaveGame');
-    this.clearSession();
+    if (r.ok) this.clearSession();
     return r;
   }
 
@@ -212,8 +228,8 @@ export class SocketService {
   /** The ack's `room` is the full public state (same shape as `roomState`), not just the code. */
   private enter(state: PublicRoomState, you: Color): void {
     this.seat = { color: you, game: state.gameNumber };
-    this.applyState(state);
     this.save({ playerId: this.playerId, room: state.id });
+    this.applyState(state);
     this.syncHeartbeat();
   }
 

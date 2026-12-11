@@ -59,6 +59,7 @@ const state = (over: Partial<PublicRoomState> = {}): PublicRoomState => ({
   clocks: { w: 300000, b: 300000 },
   clockRunning: true,
   serverNow: Date.now(),
+  turnStartedAt: Date.now(),
   players: { w: null, b: null },
   draws: 0,
   drawOffer: null,
@@ -80,6 +81,13 @@ describe('SocketService', () => {
     svc = TestBed.inject(SocketService);
   };
 
+  /** A saved session for room ABCD (the `state()` room), as after a reload. */
+  const saveSession = () =>
+    localStorage.setItem(
+      'chess.online',
+      JSON.stringify({ playerId: 'player-12345', room: 'ABCD' }),
+    );
+
   beforeEach(() => {
     vi.useFakeTimers();
     localStorage.clear();
@@ -90,6 +98,7 @@ describe('SocketService', () => {
   });
 
   it('syncs clocks to the server clock via serverOffset', () => {
+    saveSession();
     setup();
     svc.connect();
     sock.fire('connect');
@@ -103,6 +112,7 @@ describe('SocketService', () => {
   });
 
   it('clockMs is null when untimed and never negative', () => {
+    saveSession();
     setup();
     svc.connect();
     sock.fire('roomState', state({ clocks: null, clockRunning: false }));
@@ -157,6 +167,7 @@ describe('SocketService', () => {
   });
 
   it('sends heartbeat every 5s only while room() is set and connected', () => {
+    saveSession();
     setup();
     svc.connect();
     sock.fire('connect');
@@ -199,22 +210,57 @@ describe('SocketService', () => {
     sock.of('claimAbandon')[0].ack!({ ok: false, code: 'NOT_YET', error: 'x', retryInMs: null });
     expect(await p).toEqual({ ok: false, code: 'NOT_YET', error: 'x', retryInMs: null });
   });
-  it('ignores a rejoin ack that arrives after leave()', async () => {
-    localStorage.setItem(
-      'chess.online',
-      JSON.stringify({ playerId: 'player-12345', room: 'ABCD' }),
-    );
+  it('leave() during an in-flight rejoin waits for it, then leaves; later roomStates are ignored', async () => {
+    saveSession();
     setup();
     svc.connect();
     sock.fire('connect');
+    // The server seats the player and broadcasts before it acks the rejoin.
+    sock.fire('roomState', state());
     const l = svc.leave();
-    sock.of('leaveGame')[0].ack!({ ok: true });
-    await l;
-    sock.of('rejoin')[0].ack!({ ok: true, room: state(), you: 'b' });
     await Promise.resolve();
+    expect(sock.of('leaveGame').length).toBe(0); // the server hasn't seated us yet
+    sock.of('rejoin')[0].ack!({ ok: true, room: state(), you: 'b' });
+    await vi.waitFor(() => expect(sock.of('leaveGame').length).toBe(1));
+    sock.of('leaveGame')[0].ack!({ ok: true });
+    expect((await l).ok).toBe(true);
     expect(svc.room()).toBeNull();
     expect(svc.you()).toBeNull();
     expect(svc.hasSavedSession).toBe(false);
+    sock.fire('roomState', state());
+    expect(svc.room()).toBeNull();
+  });
+
+  it('ignores roomState without a saved session or for another room', () => {
+    setup();
+    svc.connect();
+    sock.fire('connect');
+    sock.fire('roomState', state());
+    expect(svc.room()).toBeNull();
+    saveSession();
+    TestBed.resetTestingModule();
+    setup();
+    svc.connect();
+    sock.fire('connect');
+    sock.fire('roomState', state({ id: 'OTHER1' }));
+    expect(svc.room()).toBeNull();
+    sock.fire('roomState', state());
+    expect(svc.room()?.id).toBe('ABCD');
+  });
+
+  it('leave() keeps the session when the server never hears it', async () => {
+    setup();
+    svc.connect();
+    sock.fire('connect');
+    const p = svc.createGame('Ann', 5);
+    sock.of('createGame')[0].ack!({ ok: true, room: state(), you: 'w', playerId: 'x' });
+    await p;
+    sock.fire('disconnect', 'transport close');
+    const r = await svc.leave();
+    expect(r.ok).toBe(false);
+    expect(svc.room()?.id).toBe('ABCD');
+    expect(svc.hasSavedSession).toBe(true);
+    expect(JSON.parse(localStorage.getItem('chess.online')!).room).toBe('ABCD');
   });
 
   it('ignores a rejoin ack for a session replaced by a new game', async () => {

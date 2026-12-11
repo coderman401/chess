@@ -37,6 +37,7 @@ const state = (over: Partial<PublicRoomState> = {}): PublicRoomState => ({
   clocks: { w: 300000, b: 300000 },
   clockRunning: false,
   serverNow: Date.now(),
+  turnStartedAt: Date.now(),
   players: { w: player('Ann'), b: player('Bob') },
   draws: 0,
   drawOffer: null,
@@ -73,10 +74,13 @@ class FakeSocketService {
   claimTimeout = vi.fn(() => this.reply('claimTimeout'));
   claimAbandon = vi.fn(() => this.reply('claimAbandon'));
   leave = vi.fn(async () => {
-    this.room.set(null);
-    this.you.set(null);
-    this.saved.set(false);
-    return { ok: true } as Reply;
+    const r: Reply = this.replies['leave']?.shift() ?? { ok: true };
+    if (r.ok) {
+      this.room.set(null);
+      this.you.set(null);
+      this.saved.set(false);
+    }
+    return r;
   });
 
   clockMs(color: Color, nowMs: number = Date.now()): number | null {
@@ -548,5 +552,90 @@ describe('OnlinePage', () => {
     sock.connection.set('offline');
     await settle();
     expect(byId('connection')?.textContent).toContain('offline');
+  });
+  // ---- fix round 1 ---------------------------------------------------------------------------
+
+  it('a leave the server never hears keeps you in the game and says so', async () => {
+    sock.replies['leave'] = [{ ok: false, code: 'OFFLINE', error: 'Not connected to the server.' }];
+    await create();
+    sock.enter(state(), 'w');
+    await settle();
+    await click('leave');
+    expect(sock.leave).toHaveBeenCalled();
+    expect(boardDe()).not.toBeNull();
+    expect(toasts).toContain("Couldn't leave — you're offline. Try again when you're back.");
+  });
+
+  it('New room in a closed room also stays put when the leave fails', async () => {
+    sock.replies['leave'] = [{ ok: false, code: 'TIMEOUT', error: 'The server did not respond.' }];
+    await create();
+    sock.enter(
+      state({ status: 'finished', result: { winner: 'w', reason: 'left' }, closed: true }),
+      'w',
+    );
+    await settle();
+    await click('new-room');
+    expect(byId('closed')).not.toBeNull();
+    expect(toasts.length).toBe(1);
+  });
+
+  it('locks the board and the game buttons while not connected', async () => {
+    await create();
+    sock.enter(state(), 'w');
+    sock.connection.set('reconnecting');
+    await settle();
+    expect(board().interactive()).toEqual([]);
+    for (const id of ['offer-draw', 'resign', 'leave']) {
+      expect(byId<HTMLButtonElement>(id)!.disabled, id).toBe(true);
+    }
+    sock.connection.set('connected');
+    await settle();
+    expect(board().interactive()).toEqual(['w']);
+    for (const id of ['offer-draw', 'resign', 'leave']) {
+      expect(byId<HTMLButtonElement>(id)!.disabled, id).toBe(false);
+    }
+  });
+
+  it('hides Rematch / New room while not connected', async () => {
+    await create();
+    sock.enter(state({ status: 'finished', result: { winner: 'w', reason: 'checkmate' } }), 'w');
+    sock.connection.set('offline');
+    await settle();
+    const toast = el.querySelector('chess-result-toast')!;
+    expect(toast.querySelector('button')).toBeNull();
+    expect(toast.textContent).toContain('Reconnecting…');
+    sock.connection.set('connected');
+    await settle();
+    expect(toast.querySelector('button')?.textContent).toContain('Rematch');
+  });
+
+  it('keeps your pending move through an unrelated room update before the echo', async () => {
+    await create();
+    sock.enter(state(), 'w');
+    await settle();
+    sock.move.mockImplementationOnce(() => new Promise<Reply>(() => undefined));
+    board().move.emit({ from: 'e2', to: 'e4' });
+    await settle();
+    await set({ players: { w: player('Ann'), b: player('Bob', { awaySince: Date.now() }) } });
+    expect(board().fen().split(' ')[0]).toBe(AFTER_E4.split(' ')[0]);
+  });
+
+  it("counts the away opponent's 60 s from the server's turn start when that is later", async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    await create();
+    sock.enter(
+      state({
+        turn: 'b',
+        turnStartedAt: Date.now() - 50_000,
+        players: { w: player('Ann'), b: player('Bob', { awaySince: Date.now() - 55_000 }) },
+      }),
+      'w',
+    );
+    await settle();
+    expect(byId('abandon')?.textContent).toContain('claim the win in 10s');
+    await wait(9_000);
+    expect(sock.claimAbandon).not.toHaveBeenCalled();
+    await wait(1_100);
+    expect(sock.claimAbandon).toHaveBeenCalledTimes(1);
   });
 });

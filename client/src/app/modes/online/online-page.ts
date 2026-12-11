@@ -6,7 +6,6 @@ import {
   DestroyRef,
   effect,
   inject,
-  linkedSignal,
   signal,
   untracked,
 } from '@angular/core';
@@ -40,6 +39,8 @@ const RESEND_MS = 2_000;
 
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w');
 const seated = (r: PublicRoomState) => !!(r.players.w && r.players.b);
+/** Identifies a position: a pending move stays valid until the game moves on or ends. */
+const positionKey = (r: PublicRoomState) => `${r.id}:${r.gameNumber}:${r.moves.length}:${r.status}`;
 
 /** Replays the server's move list (SAN carries the promotion piece). */
 function replay(moves: PublicRoomState['moves']): LocalGame | null {
@@ -127,8 +128,8 @@ export class OnlinePage {
   protected readonly flipped = signal(false);
   protected readonly confetti = signal(0);
   private readonly now = signal(Date.now());
-  /** Your move while the server confirms it; ignored once any newer room state arrives. */
-  private readonly pending = signal<{ base: PublicRoomState; move: MoveInput } | null>(null);
+  /** Your move while the server confirms it; dropped once the position on the server changes. */
+  private readonly pending = signal<{ key: string; move: MoveInput } | null>(null);
 
   private readonly timeoutClaim = new Claim(() => this.sock.claimTimeout());
   private readonly abandonClaim = new Claim(() => this.sock.claimAbandon());
@@ -136,6 +137,7 @@ export class OnlinePage {
   private prevRoom: PublicRoomState | null = null;
 
   protected readonly connection = this.sock.connection;
+  protected readonly connected = computed(() => this.connection() === 'connected');
   protected readonly room = this.sock.room;
   protected readonly you = this.sock.you;
 
@@ -171,7 +173,8 @@ export class OnlinePage {
 
   private readonly livePending = computed(() => {
     const p = this.pending();
-    return p && p.base === this.room() ? p : null;
+    const r = this.room();
+    return p && r && p.key === positionKey(r) ? p : null;
   });
 
   /** The position shown: the server's moves, plus your move while it is on its way. */
@@ -204,7 +207,9 @@ export class OnlinePage {
 
   protected readonly orientation = computed<Color>(() => (this.flipped() ? this.opp() : this.me()));
   protected readonly interactive = computed<Color[]>(() =>
-    this.view() === 'game' && this.playing() && this.turn() === this.me() ? [this.me()] : [],
+    this.view() === 'game' && this.connected() && this.playing() && this.turn() === this.me()
+      ? [this.me()]
+      : [],
   );
 
   protected readonly players = computed(() => {
@@ -227,18 +232,6 @@ export class OnlinePage {
     return { you: card(this.me()), opp: card(this.opp()) };
   });
 
-  /** Server time at which the current turn began, as far as this client has seen. */
-  private readonly turnSeenAt = linkedSignal<{ key: string; serverNow: number } | null, number>({
-    source: () => {
-      const r = this.room();
-      return r
-        ? { key: `${r.id}:${r.gameNumber}:${r.moves.length}`, serverNow: r.serverNow }
-        : null;
-    },
-    computation: (src, prev) =>
-      prev && prev.source?.key === src?.key ? prev.value : (src?.serverNow ?? 0),
-  });
-
   /** Ms until you may claim the win from an opponent who is away on their own turn, else null. */
   protected readonly abandonMs = computed(() => {
     const r = this.room();
@@ -246,7 +239,8 @@ export class OnlinePage {
       return null;
     const away = r.players[this.opp()]?.awaySince ?? null;
     if (away === null) return null;
-    const since = Math.max(away, this.turnSeenAt());
+    // The server counts from whichever is later: the disconnect or the start of the turn.
+    const since = Math.max(away, r.turnStartedAt ?? 0);
     return Math.max(0, since + ABANDON_MS - (this.now() + this.sock.serverOffset()));
   });
   protected readonly abandonSeconds = computed(() =>
@@ -281,9 +275,10 @@ export class OnlinePage {
     return this.turn() === this.me() ? 'idle' : 'think';
   });
   protected readonly toastAction = computed(() => (this.closed() ? 'New room' : 'Rematch'));
-  protected readonly toastNote = computed(() =>
-    !this.closed() && this.askedRematch() ? 'Waiting for your friend…' : null,
-  );
+  protected readonly toastNote = computed(() => {
+    if (!this.connected()) return 'Reconnecting…';
+    return !this.closed() && this.askedRematch() ? 'Waiting for your friend…' : null;
+  });
 
   constructor() {
     this.sock.connect();
@@ -376,10 +371,11 @@ export class OnlinePage {
   protected async onMove(m: MoveInput): Promise<void> {
     const base = this.room();
     if (!base || this.interactive().length === 0 || this.livePending()) return;
-    this.pending.set({ base, move: m });
+    const pending = { key: positionKey(base), move: m };
+    this.pending.set(pending);
     const r = await this.sock.move(m);
     if (r.ok) return; // the server's new state replaces the pending move
-    if (this.pending()?.base === base) this.pending.set(null);
+    if (this.pending() === pending) this.pending.set(null);
     if (r.code !== 'GAME_OVER') this.fail(r);
   }
 
@@ -425,11 +421,22 @@ export class OnlinePage {
     await this.newRoom();
   }
 
-  /** Leaves the room (if still in one) and goes back to the lobby. */
+  /**
+   * Leaves the room and goes back to the lobby. If the server never got it (offline, no
+   * answer), you are still seated: stay on the game and say so.
+   */
   protected async newRoom(): Promise<void> {
+    const r = await this.sock.leave();
+    if (!r.ok) {
+      const unreachable = r.code === 'OFFLINE' || r.code === 'TIMEOUT';
+      this.toast.show(
+        unreachable ? "Couldn't leave — you're offline. Try again when you're back." : r.error,
+        { color: 'danger', position: 'top-center' },
+      );
+      return;
+    }
     this.pending.set(null);
     this.flipped.set(false);
-    await this.sock.leave();
   }
 
   protected flip(): void {
