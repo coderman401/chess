@@ -60,6 +60,7 @@ describe('ComputerPage', () => {
   let played: string[];
   let fixture: ComponentFixture<ComputerPage>;
   let el: HTMLElement;
+  let timeoutsFaked = false;
 
   async function create(saved?: unknown) {
     if (saved !== undefined) {
@@ -73,8 +74,10 @@ describe('ComputerPage', () => {
     await settle();
   }
 
+  /** Lets promises, the hold-back timer and change detection run (also under fake setTimeout). */
   async function settle() {
-    await flush();
+    if (timeoutsFaked) await vi.advanceTimersByTimeAsync(0);
+    else await flush();
     await fixture.whenStable();
   }
 
@@ -125,6 +128,7 @@ describe('ComputerPage', () => {
   afterEach(() => {
     fixture?.destroy();
     vi.useRealTimers();
+    timeoutsFaked = false;
     localStorage.clear();
   });
 
@@ -146,20 +150,24 @@ describe('ComputerPage', () => {
   });
 
   it('holds an instant reply back briefly, and still drops it on Undo', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    timeoutsFaked = true;
     TestBed.overrideProvider(COMPUTER_REPLY_DELAY_MS, { useValue: 60 });
     await create();
     await humanMove('e2', 'e4');
     await engineReply({ from: 'e7', to: 'e5' });
+    await vi.advanceTimersByTimeAsync(59);
+    await settle();
     expect(board().fen()).toBe(AFTER_E4);
     expect(mascot().mood()).toBe('think');
-    await new Promise((r) => setTimeout(r, 80));
+    await vi.advanceTimersByTimeAsync(1);
     await settle();
     expect(board().fen().split(' ')[0]).toBe('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR');
 
     await humanMove('g1', 'f3');
     await engineReply({ from: 'b8', to: 'c6' });
     await click('undo'); // during the hold-back
-    await new Promise((r) => setTimeout(r, 80));
+    await vi.advanceTimersByTimeAsync(100);
     await settle();
     expect(board().fen().split(' ')[0]).toBe('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR');
     expect(board().fen().split(' ')[1]).toBe('w');
@@ -385,6 +393,63 @@ describe('ComputerPage', () => {
     expect(engine.bestMove).toHaveBeenCalledTimes(2);
     expect(engine.bestMove).toHaveBeenLastCalledWith(AFTER_E4, 'easy');
     expect(el.querySelector('kin-alert')).toBeNull();
+  });
+
+  it('ignores the null a cancelled search resolves with (as the real service does)', async () => {
+    engine.cancel.mockImplementation(() => {
+      engine.status.set('ready');
+      engine.calls.at(-1)!.resolve(null);
+    });
+    await create();
+    await humanMove('e2', 'e4');
+    await click('undo');
+    expect(engine.cancel).toHaveBeenCalled();
+    expect(board().fen()).toBe(START);
+    expect(board().interactive()).toEqual(['w']);
+    expect(el.querySelector('kin-alert')).toBeNull();
+
+    await humanMove('d2', 'd4');
+    await engineReply({ from: 'd7', to: 'd5' });
+    expect(board().fen().split(' ')[0]).toBe('rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR');
+  });
+
+  it('a search that rejects without an engine error still offers Retry', async () => {
+    await create();
+    await humanMove('e2', 'e4');
+    engine.status.set('idle');
+    engine.calls[0].reject(new Error('worker hiccup'));
+    await settle();
+    expect(engine.status()).toBe('idle');
+    expect(el.querySelector('kin-alert')?.textContent).toContain(
+      "Couldn't load the computer player",
+    );
+    expect(mascot().mood()).toBe('idle');
+    expect(button('retry')).not.toBeNull();
+
+    await click('retry');
+    expect(engine.bestMove).toHaveBeenCalledTimes(2);
+    expect(engine.bestMove).toHaveBeenLastCalledWith(AFTER_E4, 'easy');
+    expect(el.querySelector('kin-alert')).toBeNull();
+    await engineReply({ from: 'e7', to: 'e5' });
+    expect(board().fen().split(' ')[0]).toBe('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR');
+  });
+
+  it('a search that throws, or answers no move, also offers Retry; Undo clears it', async () => {
+    await create();
+    engine.bestMove.mockImplementationOnce(() => {
+      throw new Error('boom');
+    });
+    await humanMove('e2', 'e4');
+    expect(el.querySelector('kin-alert')).not.toBeNull();
+    await click('undo');
+    expect(el.querySelector('kin-alert')).toBeNull();
+
+    await humanMove('e2', 'e4');
+    await engineReply(null); // not cancelled by us
+    expect(el.querySelector('kin-alert')).not.toBeNull();
+    await click('new-game');
+    expect(el.querySelector('kin-alert')).toBeNull();
+    expect(board().fen()).toBe(START);
   });
 
   it('saves the game and restores it with the clock paused', async () => {

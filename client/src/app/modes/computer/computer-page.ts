@@ -142,10 +142,12 @@ export class ComputerPage {
   protected readonly interactive = computed<Color[]>(() =>
     !this.result() && !this.awaiting() && this.turn() === this.human ? [this.human] : [],
   );
-  protected readonly engineError = computed(() => this.engine.status() === 'error');
-  protected readonly thinking = computed(
-    () => !this.engineError() && (this.awaiting() || this.engine.status() === 'thinking'),
+  /** The last search failed without the engine reporting an error (threw, rejected, or no move). */
+  private readonly searchFailed = signal(false);
+  protected readonly engineError = computed(
+    () => this.searchFailed() || this.engine.status() === 'error',
   );
+  protected readonly thinking = computed(() => !this.engineError() && this.awaiting());
   protected readonly computerName = computed(
     () => `Pip (${DIFFICULTIES[this.difficulty()].label})`,
   );
@@ -196,6 +198,7 @@ export class ComputerPage {
       search = this.engine.bestMove(fen, this.difficulty());
     } catch {
       this.awaiting.set(false);
+      this.searchFailed.set(true);
       return;
     }
     const started = Date.now();
@@ -207,7 +210,9 @@ export class ComputerPage {
         else this.finishReply(token, mv, fen);
       },
       () => {
-        if (token === this.token) this.awaiting.set(false); // engine error: the alert shows
+        if (token !== this.token) return;
+        this.awaiting.set(false);
+        this.searchFailed.set(true); // the alert offers Retry
       },
     );
   }
@@ -216,26 +221,30 @@ export class ComputerPage {
     if (token !== this.token) return;
     this.awaiting.set(false);
     if (mv) this.applyEngineMove(mv, fen);
+    else this.searchFailed.set(true); // no move, and not because we cancelled
   }
 
   private applyEngineMove(mv: MoveInput, fen: string): void {
     if (this.result() || this.game.fen() !== fen) return;
     const r = this.game.move(mv);
     if (!r) return;
-    this.afterMove(r.san);
-    if (!this.result() && this.clockArmed) {
+    if (this.clockArmed && !this.game.result()) {
       this.clock.start(this.human);
       this.running.set(true);
     }
-    this.save();
+    this.afterMove(r.san);
   }
 
+  /** After either side's move: game end (which saves) or the move sound, then save. */
   private afterMove(san: string): void {
     this.token++;
     this.rev.update((n) => n + 1);
     const res = this.game.result();
-    if (res) this.endGame(res);
-    else this.sound.play(moveSound(san));
+    if (res) {
+      this.endGame(res);
+      return;
+    }
+    this.sound.play(moveSound(san));
     this.save();
   }
 
@@ -263,10 +272,11 @@ export class ComputerPage {
     this.save();
   }
 
-  /** Drops any pending search: its reply (even a late one) will not be applied. */
+  /** Drops any pending search (its reply, even a late one, is never applied) and any failure. */
   private cancelSearch(): void {
     this.token++;
     this.awaiting.set(false);
+    this.searchFailed.set(false);
     this.engine.cancel();
   }
 
@@ -318,6 +328,7 @@ export class ComputerPage {
   }
 
   protected retry(): void {
+    this.searchFailed.set(false);
     this.engine.retry();
     this.requestEngineMove();
   }
