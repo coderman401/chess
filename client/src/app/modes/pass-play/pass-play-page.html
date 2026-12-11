@@ -1,0 +1,169 @@
+@if (!playing()) {
+  <section class="setup" aria-label="New pass and play game">
+    <kin-card variant="elevated" class="panel setup-card">
+      <div class="setup-head">
+        <chess-mascot mood="idle" />
+        <div>
+          <h2 class="display setup-title">Pass &amp; play</h2>
+          <p class="setup-text">
+            Two players, one device. Take turns on the same board; the far side's pieces face the
+            player opposite.
+          </p>
+        </div>
+      </div>
+
+      <h3 class="label">Time per side</h3>
+      <chess-time-control-picker
+        label="Time per side"
+        [allowFree]="true"
+        [options]="timeOptions"
+        [value]="setupMinutes()"
+        (valueChange)="setupMinutes.set($event)"
+      />
+
+      <div class="setup-actions">
+        <button kinButton type="button" color="primary" data-testid="start" (click)="start()">
+          <kin-icon>play_arrow</kin-icon> Start game
+        </button>
+        <button
+          kinButton
+          type="button"
+          variant="outlined"
+          color="neutral"
+          data-testid="stats"
+          (click)="openStats()"
+        >
+          <kin-icon>bar_chart</kin-icon> Stats
+        </button>
+      </div>
+    </kin-card>
+  </section>
+} @else {
+  <div class="layout">
+    <section class="play" aria-label="Board">
+      <chess-player-card
+        class="black"
+        data-testid="black-card"
+        [class.top]="!whiteOnTop()"
+        name="Black"
+        color="b"
+        [clockMs]="clocks().b"
+        [running]="running() && turn() === 'b'"
+        [captured]="captured().b"
+        [materialDiff]="-materialDiff()"
+        [isTurn]="!result() && turn() === 'b'"
+      />
+
+      <div class="board-card">
+        <chess-board
+          [fen]="fen()"
+          [orientation]="orientation()"
+          [rotateTop]="true"
+          [interactive]="interactive()"
+          [legalTargets]="legalTargets()"
+          [lastMove]="lastMove()"
+          [checkSquare]="checkSquare()"
+          (move)="onMove($event)"
+        />
+      </div>
+
+      <chess-player-card
+        class="white"
+        data-testid="white-card"
+        [class.top]="whiteOnTop()"
+        name="White"
+        color="w"
+        [clockMs]="clocks().w"
+        [running]="running() && turn() === 'w'"
+        [captured]="captured().w"
+        [materialDiff]="materialDiff()"
+        [isTurn]="!result() && turn() === 'w'"
+      />
+    </section>
+
+    <aside class="side" aria-label="Game controls">
+      <kin-card variant="elevated" class="panel status-card">
+        <div class="status-row">
+          <chess-mascot [mood]="mood()" />
+          <div class="status-copy">
+            <p class="status display" data-testid="status" aria-live="polite">{{ status() }}</p>
+            <p class="note"><kin-icon>timer</kin-icon> {{ timeLabel() }}</p>
+          </div>
+        </div>
+      </kin-card>
+
+      <kin-card variant="elevated" class="panel moves">
+        <h2 class="label">Moves</h2>
+        <chess-move-list [moves]="history()" />
+      </kin-card>
+
+      <div class="actions">
+        <button
+          kinButton
+          type="button"
+          size="sm"
+          color="primary"
+          data-testid="new-game"
+          (click)="newGame()"
+        >
+          <kin-icon>restart_alt</kin-icon> New game
+        </button>
+        <button
+          kinButton
+          type="button"
+          size="sm"
+          variant="outlined"
+          color="neutral"
+          data-testid="undo"
+          [disabled]="!canUndo()"
+          (click)="undo()"
+        >
+          <kin-icon>undo</kin-icon> Undo
+        </button>
+        <button
+          kinButton
+          type="button"
+          size="sm"
+          variant="outlined"
+          color="danger"
+          data-testid="resign"
+          [disabled]="!inProgress()"
+          (click)="resign()"
+        >
+          <kin-icon>flag</kin-icon> Resign
+        </button>
+        <button
+          kinButton
+          type="button"
+          size="sm"
+          variant="outlined"
+          color="neutral"
+          data-testid="flip"
+          [attr.aria-pressed]="whiteOnTop()"
+          (click)="flip()"
+        >
+          <kin-icon>swap_vert</kin-icon> Flip board
+        </button>
+        <button
+          kinButton
+          type="button"
+          size="sm"
+          variant="outlined"
+          color="neutral"
+          data-testid="stats"
+          (click)="openStats()"
+        >
+          <kin-icon>bar_chart</kin-icon> Stats
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <chess-result-toast
+    [result]="result()"
+    [perspective]="null"
+    actionLabel="New game"
+    (action)="newGame()"
+  />
+}
+<chess-confetti [fire]="confetti()" />

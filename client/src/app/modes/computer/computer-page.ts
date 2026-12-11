@@ -20,6 +20,7 @@ import { IconComponent } from '@thehoperitual/ui/icon';
 import { firstValueFrom } from 'rxjs';
 import { BoardComponent } from '../../board/board';
 import { ChessClock } from '../../chess/chess-clock';
+import { flagResult, moveSound } from '../../chess/game-rules';
 import { LocalGame } from '../../chess/local-game';
 import { Color, Difficulty, GameResult, MoveInput, TimeControl } from '../../chess/types';
 import { DIFFICULTIES, TIME_OPTIONS_COMPUTER } from '../../engine/difficulty';
@@ -35,9 +36,7 @@ import { openStatsDialog } from '../../shared/stats-dialog';
 import { StatsService } from '../../shared/stats.service';
 import {
   COMPUTER_STORAGE_KEY,
-  flagResult,
   minutesFor,
-  moveSound,
   parseSaved,
   SavedComputerGame,
   undoPlies,

@@ -1,0 +1,195 @@
+:host {
+  display: block;
+}
+
+// ---- setup card ------------------------------------------------------------------------------
+
+.setup {
+  display: grid;
+  justify-items: center;
+  padding-top: 12px;
+}
+
+.setup-card {
+  width: min(100%, 460px);
+}
+
+.setup-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+
+  chess-mascot {
+    flex: none;
+    width: 72px;
+    height: 72px;
+  }
+}
+
+.setup-title {
+  margin: 0;
+  color: var(--heading);
+  font-size: 26px;
+}
+
+.setup-text {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.setup-actions {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+
+  button {
+    width: 100%;
+    white-space: nowrap;
+  }
+}
+
+// ---- game: board column + side column; on phones the side column moves under the board -------
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px 28px;
+  align-items: start;
+}
+
+.play {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  // Keep the board and both cards within one desktop screen.
+  max-width: max(320px, calc(100dvh - 280px));
+  justify-self: center;
+}
+
+.top {
+  order: 1;
+}
+.board-card {
+  order: 2;
+}
+chess-player-card:not(.top) {
+  order: 3;
+}
+
+.board-card {
+  padding: 8px;
+  background: var(--card);
+  border: var(--edge) solid var(--line);
+  border-bottom-width: var(--lip);
+  border-radius: var(--r-lg);
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.panel {
+  --kin-card-border-radius: var(--r-lg);
+}
+.panel ::ng-deep .kin-card--content {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+}
+
+.label {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  &:first-child {
+    margin-top: 0;
+  }
+}
+
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  chess-mascot {
+    flex: none;
+    width: 52px;
+    height: 52px;
+  }
+}
+
+.status-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.status {
+  margin: 0;
+  color: var(--heading);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+
+  kin-icon {
+    font-size: 18px;
+  }
+}
+
+.moves {
+  --move-list-height: 168px;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+
+  button {
+    width: 100%;
+    white-space: nowrap;
+  }
+  [data-testid='new-game'] {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .play {
+    max-width: none;
+  }
+  .board-card {
+    padding: 4px;
+  }
+  .moves {
+    --move-list-height: 140px;
+  }
+  // the game buttons come straight under the board
+  .actions {
+    order: -1;
+  }
+}

@@ -1,45 +1,8 @@
-import {
-  COMPUTER_STORAGE_KEY,
-  flagResult,
-  hasMatingMaterial,
-  moveSound,
-  parseSaved,
-  undoPlies,
-} from './computer-game';
+import { COMPUTER_STORAGE_KEY, parseSaved, undoPlies } from './computer-game';
 
 describe('computer-game helpers', () => {
   it('uses the chess.computer storage key', () => {
     expect(COMPUTER_STORAGE_KEY).toBe('chess.computer');
-  });
-
-  it('classifies a move sound from its SAN', () => {
-    expect(moveSound('e4')).toBe('move');
-    expect(moveSound('Nxe5')).toBe('capture');
-    expect(moveSound('O-O')).toBe('castle');
-    expect(moveSound('O-O-O')).toBe('castle');
-    expect(moveSound('Qh5+')).toBe('check');
-    expect(moveSound('Qxf7#')).toBe('check');
-    expect(moveSound('exd8=Q+')).toBe('check');
-    expect(moveSound('O-O+')).toBe('check');
-  });
-
-  it('knows which side can still mate', () => {
-    const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-    expect(hasMatingMaterial(start, 'b')).toBe(true);
-    expect(hasMatingMaterial('4k3/8/8/8/8/8/8/4K2Q w - - 0 1', 'b')).toBe(false);
-    expect(hasMatingMaterial('4k3/8/8/8/8/8/8/4K2Q w - - 0 1', 'w')).toBe(true);
-    expect(hasMatingMaterial('4kn2/8/8/8/8/8/8/4K3 w - - 0 1', 'b')).toBe(false);
-    expect(hasMatingMaterial('3bkn2/8/8/8/8/8/8/4K3 w - - 0 1', 'b')).toBe(true);
-    expect(hasMatingMaterial('4k3/7p/8/8/8/8/8/4K3 w - - 0 1', 'b')).toBe(true);
-  });
-
-  it('turns a human flag into a loss, or a draw when the computer cannot mate', () => {
-    const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-    expect(flagResult(start, 'w')).toEqual({ winner: 'b', reason: 'timeout' });
-    expect(flagResult('4k3/8/8/8/8/8/8/4K2Q w - - 0 1', 'w')).toEqual({
-      winner: null,
-      reason: 'timeout-insufficient',
-    });
   });
 
   it('undoes your move and the reply, or just your move while the computer thinks', () => {
