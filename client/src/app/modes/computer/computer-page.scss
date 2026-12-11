@@ -1,0 +1,150 @@
+:host {
+  display: block;
+}
+
+// Board column + side column; on phones the side column moves under the board.
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px 28px;
+  align-items: start;
+}
+
+.play {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  // Keep the board, both cards and the credits within one desktop screen.
+  max-width: max(320px, calc(100dvh - 300px));
+  justify-self: center;
+}
+
+.computer,
+.human.top {
+  order: 1;
+}
+.board-card {
+  order: 2;
+}
+.human,
+.computer.bottom {
+  order: 3;
+}
+.engine-alert {
+  order: -1;
+}
+.credits {
+  order: 4;
+}
+
+.board-card {
+  padding: 8px;
+  background: var(--card);
+  border: var(--edge) solid var(--line);
+  border-bottom-width: var(--lip);
+  border-radius: var(--r-lg);
+}
+
+.alert-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.credits {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+
+  a {
+    color: inherit;
+    text-underline-offset: 2px;
+  }
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.panel {
+  --kin-card-border-radius: var(--r-lg);
+}
+.panel ::ng-deep .kin-card--content {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+}
+
+.label {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  &:first-child {
+    margin-top: 0;
+  }
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+
+  kin-icon {
+    color: var(--muted);
+    font-size: 20px;
+  }
+}
+
+.moves {
+  --move-list-height: 168px;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+
+  button {
+    width: 100%;
+    white-space: nowrap;
+  }
+  [data-testid='new-game'] {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .play {
+    max-width: none;
+  }
+  .board-card {
+    padding: 4px;
+  }
+  .moves {
+    --move-list-height: 140px;
+  }
+  // the game buttons come straight under the board
+  .actions {
+    order: -1;
+  }
+}

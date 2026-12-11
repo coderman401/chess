@@ -6,7 +6,9 @@ export type MascotMood = 'idle' | 'happy' | 'sad' | 'think' | 'wait';
  * "Pip", the chess game's mascot: a chunky cyan pawn with a big round head and a lime collar.
  * It reacts to the game (happy when you win, sad when you lose, thinking while the computer
  * moves, waiting for a friend). As in XO, the animation plays only when the mood changes: the
- * single-item @for keyed on the mood re-creates the SVG so the CSS animation restarts.
+ * single-item @for keyed on the mood re-creates the SVG so the CSS animation restarts. The key is
+ * an expression rather than the item itself: identity tracking makes dev mode log NG0956 for
+ * this deliberate re-creation.
  */
 @Component({
   selector: 'chess-mascot',
@@ -14,7 +16,7 @@ export type MascotMood = 'idle' | 'happy' | 'sad' | 'think' | 'wait';
   // Decorative: the page's speech bubble / status text carries the meaning.
   host: { 'aria-hidden': 'true' },
   template: `
-    @for (m of [mood()]; track m) {
+    @for (m of [mood()]; track 'mood-' + m) {
       <svg [attr.class]="'pip ' + m" viewBox="0 0 80 80" aria-hidden="true" focusable="false">
         <ellipse cx="40" cy="76" rx="24" ry="3.5" class="ground" />
         <g class="figure">

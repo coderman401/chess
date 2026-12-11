@@ -1,0 +1,178 @@
+<div class="layout">
+  <section class="play" aria-label="Board">
+    @if (engineError()) {
+      <kin-alert
+        class="engine-alert"
+        color="danger"
+        icon="error"
+        title="Couldn't load the computer player"
+        [dismissible]="false"
+      >
+        <div class="alert-body">
+          <span>Check your connection and try again.</span>
+          <button
+            kinButton
+            type="button"
+            size="sm"
+            color="danger"
+            data-testid="retry"
+            (click)="retry()"
+          >
+            Retry
+          </button>
+        </div>
+      </kin-alert>
+    }
+
+    <chess-player-card
+      class="computer"
+      data-testid="computer-card"
+      [class.bottom]="!computerOnTop()"
+      [name]="computerName()"
+      [color]="computer"
+      [captured]="captured().b"
+      [materialDiff]="-materialDiff()"
+      [badge]="thinking() ? 'thinking…' : null"
+      badgeColor="primary"
+      [isTurn]="!result() && turn() === computer"
+    >
+      <chess-mascot avatar [mood]="mood()" />
+    </chess-player-card>
+
+    <div class="board-card">
+      <chess-board
+        [fen]="fen()"
+        [orientation]="orientation()"
+        [interactive]="interactive()"
+        [legalTargets]="legalTargets()"
+        [lastMove]="lastMove()"
+        [checkSquare]="checkSquare()"
+        (move)="onHumanMove($event)"
+      />
+    </div>
+
+    <chess-player-card
+      class="human"
+      data-testid="human-card"
+      [class.top]="!computerOnTop()"
+      name="You"
+      [color]="human"
+      [clockMs]="humanClock()"
+      [running]="running()"
+      [captured]="captured().w"
+      [materialDiff]="materialDiff()"
+      [isTurn]="!result() && turn() === human"
+    />
+
+    <p class="credits">
+      Computer player:
+      <a href="/engine/Copying.txt" target="_blank" rel="noopener">Stockfish (GPL-3.0)</a>
+    </p>
+  </section>
+
+  <aside class="side" aria-label="Game controls">
+    <kin-card variant="elevated" class="panel">
+      <h2 class="label">Difficulty</h2>
+      <kin-button-toggle-group
+        #difficultyGroup
+        data-testid="difficulty"
+        aria-label="Difficulty"
+        color="primary"
+        [fullWidth]="true"
+        [value]="difficulty()"
+        (valueChange)="pickDifficulty($event)"
+      >
+        @for (l of levels; track l.value) {
+          <kin-button-toggle [value]="l.value" [ariaLabel]="l.label">{{
+            l.label
+          }}</kin-button-toggle>
+        }
+      </kin-button-toggle-group>
+
+      <h2 class="label">Your clock</h2>
+      @if (editableTime()) {
+        <chess-time-control-picker
+          label="Minutes for your clock"
+          [options]="timeOptions"
+          [value]="minutes()"
+          (valueChange)="pickMinutes($event)"
+        />
+      } @else {
+        <p class="note" data-testid="time-note"><kin-icon>timer</kin-icon> 20 min, fixed on Easy</p>
+      }
+    </kin-card>
+
+    <kin-card variant="elevated" class="panel moves">
+      <h2 class="label">Moves</h2>
+      <chess-move-list [moves]="history()" />
+    </kin-card>
+
+    <div class="actions">
+      <button
+        kinButton
+        type="button"
+        size="sm"
+        color="primary"
+        data-testid="new-game"
+        (click)="newGame()"
+      >
+        <kin-icon>restart_alt</kin-icon> New game
+      </button>
+      <button
+        kinButton
+        type="button"
+        size="sm"
+        variant="outlined"
+        color="neutral"
+        data-testid="undo"
+        [disabled]="!canUndo()"
+        (click)="undo()"
+      >
+        <kin-icon>undo</kin-icon> Undo
+      </button>
+      <button
+        kinButton
+        type="button"
+        size="sm"
+        variant="outlined"
+        color="danger"
+        data-testid="resign"
+        [disabled]="!inProgress()"
+        (click)="resign()"
+      >
+        <kin-icon>flag</kin-icon> Resign
+      </button>
+      <button
+        kinButton
+        type="button"
+        size="sm"
+        variant="outlined"
+        color="neutral"
+        data-testid="flip"
+        [attr.aria-pressed]="orientation() !== human"
+        (click)="flip()"
+      >
+        <kin-icon>swap_vert</kin-icon> Flip board
+      </button>
+      <button
+        kinButton
+        type="button"
+        size="sm"
+        variant="outlined"
+        color="neutral"
+        data-testid="stats"
+        (click)="openStats()"
+      >
+        <kin-icon>bar_chart</kin-icon> Stats
+      </button>
+    </div>
+  </aside>
+</div>
+
+<chess-result-toast
+  [result]="result()"
+  [perspective]="human"
+  actionLabel="New game"
+  (action)="newGame()"
+/>
+<chess-confetti [fire]="confetti()" />
