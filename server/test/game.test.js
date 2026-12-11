@@ -179,3 +179,20 @@ test('publicState never contains player ids or socket ids', () => {
   assert.equal(s.clockRunning, false); // clock starts on first move
   assert.equal(s.serverNow, 3000);
 });
+
+test('publicState reports a stale heartbeat as away, like the abandon rule', () => {
+  const r = started();
+  assert.equal(publicState(r, 17000).players.b.awaySince, null);
+  const s = publicState(r, 17001).players.b;
+  assert.equal(s.connected, true);
+  assert.equal(s.awaySince, 2000); // lastSeen at join
+});
+
+test('publicState includes turnStartedAt', () => {
+  const waiting = createRoom('ABCDEF', host, 5, 0);
+  assert.equal(publicState(waiting, 100).turnStartedAt, null);
+  const r = started();
+  assert.equal(publicState(r, 2500).turnStartedAt, 2000);
+  playMove(r, 'w', { from: 'e2', to: 'e4' }, 3000);
+  assert.equal(publicState(r, 3500).turnStartedAt, 3000);
+});

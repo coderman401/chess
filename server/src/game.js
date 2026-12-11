@@ -2,6 +2,7 @@
 // every move is validated here (via chess.js), so clients can never cheat.
 import { Chess } from 'chess.js';
 import { checkFlag, chargeMove, clockRunning, remaining } from './clock.js';
+import { awaySince } from './presence.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
 export const MAX_NAME_LENGTH = 24;
@@ -179,7 +180,7 @@ export function publicState(room, now) {
   const g = room.game;
   const chess = loadChess(room);
   const pub = (p) => (p
-    ? { name: p.name, connected: p.connected, awaySince: p.disconnectedAt, score: p.score }
+    ? { name: p.name, connected: p.connected, awaySince: awaySince(p, now), score: p.score }
     : null);
   return {
     id: room.id,
@@ -192,6 +193,8 @@ export function publicState(room, now) {
     result: g.result,
     clocks: g.clocks ? { w: remaining(room, 'w', now), b: remaining(room, 'b', now) } : null,
     clockRunning: clockRunning(room),
+    /** Server time the side to move started its turn (null before the game starts). */
+    turnStartedAt: g.turnStartedAt,
     serverNow: now,
     players: { w: pub(room.players.w), b: pub(room.players.b) },
     draws: room.draws,

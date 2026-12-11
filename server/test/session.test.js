@@ -4,7 +4,7 @@ import { createRoom, joinRoom, playMove, colorOf } from '../src/game.js';
 import {
   offerDraw, respondDraw, resign, requestRematch, leaveRoom, markSeen,
   markDisconnected, markConnected, awaySince, claimAbandon, claimTimeout,
-  canRejoin, ABANDON_MS, HEARTBEAT_STALE_MS,
+  canRejoin, staleOpponent, ABANDON_MS, HEARTBEAT_STALE_MS,
 } from '../src/session.js';
 
 const host = { id: 'h', name: 'Alice', socketId: 's1' };
@@ -260,4 +260,27 @@ test('markSeen and markDisconnected ignore an empty seat', () => {
   assert.doesNotThrow(() => markSeen(r, 'b', 5));
   assert.doesNotThrow(() => markDisconnected(r, 'b', 5));
   assert.equal(r.players.b, null);
+});
+
+test('staleOpponent is true once per stale stretch of a connected opponent', () => {
+  const r = started();
+  markSeen(r, 'b', 0);
+  assert.equal(staleOpponent(r, 'w', 15000), false); // fresh
+  assert.equal(staleOpponent(r, 'w', 15001), true); // just went stale: broadcast
+  assert.equal(staleOpponent(r, 'w', 20000), false); // already announced
+  assert.equal(markSeen(r, 'b', 21000), true); // back after being announced: broadcast that too
+  assert.equal(markSeen(r, 'b', 26000), false);
+  assert.equal(staleOpponent(r, 'w', 30000), false);
+  assert.equal(staleOpponent(r, 'w', 41001), true); // stale again
+  markDisconnected(r, 'b', 45000);
+  markConnected(r, 'b', 's9', 46000);
+  assert.equal(staleOpponent(r, 'w', 61001), true); // reconnect clears the flag too
+});
+
+test('staleOpponent ignores a disconnected or missing opponent', () => {
+  const r = started();
+  markDisconnected(r, 'b', 1000);
+  assert.equal(staleOpponent(r, 'w', 60000), false);
+  const lone = createRoom('ABCDEF', host, null, 0);
+  assert.equal(staleOpponent(lone, 'w', 60000), false);
 });

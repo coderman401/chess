@@ -188,6 +188,26 @@ function suite(name, makeServers) {
       assert.equal((await call(g.w, 'heartbeat')).ok, true);
     });
 
+    test('a heartbeat broadcasts once when the opponent\'s heartbeat has gone stale', async () => {
+      const g = await startGame();
+      await servers[0].store.update(g.id, (r) => { r.players.b.lastSeen = Date.now() - 20000; });
+      const before = g.w.states.length;
+      assert.equal((await call(g.w, 'heartbeat')).ok, true);
+      const st = await waitState(g.w, (s) => s.players.b?.connected && s.players.b.awaySince !== null);
+      assert.ok(Date.now() - st.players.b.awaySince >= 20000);
+      const after = g.w.states.length;
+      assert.equal(after, before + 1);
+      assert.equal((await call(g.w, 'heartbeat')).ok, true);
+      await new Promise((r) => setTimeout(r, 100));
+      assert.equal(g.w.states.length, after); // announced once per stale stretch
+      assert.equal((await call(g.b, 'heartbeat')).ok, true); // b is back: broadcast again
+      await waitState(g.w, (s) => g.w.states.indexOf(s) >= after && s.players.b.awaySince === null);
+      const back = g.w.states.length;
+      assert.equal((await call(g.w, 'heartbeat')).ok, true);
+      await new Promise((r) => setTimeout(r, 100));
+      assert.equal(g.w.states.length, back);
+    });
+
     test('reconnect: a dropped player gets the same colour and position back', async () => {
       const g = await startGame();
       await call(g.w, 'move', { from: 'e2', to: 'e4' });

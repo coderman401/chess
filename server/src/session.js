@@ -2,9 +2,11 @@
 // Pure functions over the room object; the store persists after a mutator returns.
 import { GameError, finishGame, colorOf, startGame } from './game.js';
 import { checkFlag, clockRunning, remaining } from './clock.js';
+import { awaySince } from './presence.js';
+
+export { awaySince, HEARTBEAT_STALE_MS } from './presence.js';
 
 export const ABANDON_MS = 60000;
-export const HEARTBEAT_STALE_MS = 15000;
 
 const other = (color) => (color === 'w' ? 'b' : 'w');
 const toMove = (room) => (room.game.moves.length % 2 === 0 ? 'w' : 'b');
@@ -71,8 +73,25 @@ export function leaveRoom(room, color, now) {
   return { remove };
 }
 
+/** Records a heartbeat. Returns true if the player had been announced as away (broadcast). */
 export function markSeen(room, color, now) {
-  if (room.players[color]) room.players[color].lastSeen = now;
+  const p = room.players[color];
+  if (!p) return false;
+  p.lastSeen = now;
+  const wasAnnounced = p.staleAnnounced === true;
+  p.staleAnnounced = false;
+  return wasAnnounced;
+}
+
+/**
+ * True once when the opponent of `color` is still marked connected but its heartbeat has gone
+ * stale, so the caller broadcasts the new away state (a disconnect broadcasts by itself).
+ */
+export function staleOpponent(room, color, now) {
+  const p = room.players[color === 'w' ? 'b' : 'w'];
+  if (!p || !p.connected || p.staleAnnounced || awaySince(p, now) === null) return false;
+  p.staleAnnounced = true;
+  return true;
 }
 
 export function markDisconnected(room, color, now) {
@@ -86,7 +105,13 @@ export function markDisconnected(room, color, now) {
 export function markConnected(room, color, socketId, now) {
   const p = room.players[color];
   if (!p || p.left) return false;
-  Object.assign(p, { connected: true, socketId, lastSeen: now, disconnectedAt: null });
+  Object.assign(p, {
+    connected: true,
+    socketId,
+    lastSeen: now,
+    disconnectedAt: null,
+    staleAnnounced: false,
+  });
   return true;
 }
 
@@ -94,12 +119,6 @@ export function markConnected(room, color, socketId, now) {
 export function canRejoin(room, playerId) {
   const color = colorOf(room, playerId);
   return color && !room.players[color].left ? color : null;
-}
-
-export function awaySince(player, now) {
-  if (!player.connected) return player.disconnectedAt;
-  if (now - player.lastSeen > HEARTBEAT_STALE_MS) return player.lastSeen;
-  return null;
 }
 
 export function claimAbandon(room, claimerColor, now) {

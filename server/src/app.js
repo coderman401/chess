@@ -10,7 +10,7 @@ import {
 } from './game.js';
 import {
   canRejoin, claimAbandon, claimTimeout, leaveRoom, markConnected, markDisconnected, markSeen,
-  offerDraw, requestRematch, respondDraw, resign,
+  offerDraw, requestRematch, respondDraw, resign, staleOpponent,
 } from './session.js';
 import { MemoryStore, RedisStore, REMOVE } from './store.js';
 
@@ -223,10 +223,17 @@ export function createSocketServer({
       const { room: roomId, playerId } = socket.data;
       if (!roomId) return {};
       try {
-        await store.update(roomId, (r) => {
+        const { room, result: changed } = await store.update(roomId, (r) => {
           const color = colorOf(r, playerId);
-          if (color && r.players[color].socketId === socket.id) markSeen(r, color, Date.now());
+          if (!color || r.players[color].socketId !== socket.id) return false;
+          const now = Date.now();
+          const back = markSeen(r, color, now);
+          // The opponent's socket may have died without a disconnect event: once its heartbeat
+          // goes stale, tell the room (once), so the "offline" badge and the countdown show.
+          const stale = staleOpponent(r, color, now);
+          return back || stale;
         });
+        if (changed) broadcast(room);
       } catch (err) {
         if (!(err instanceof GameError)) throw err; // room gone: nothing to refresh
       }
