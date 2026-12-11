@@ -160,4 +160,12 @@ describe('ResultToastComponent', () => {
     btn.click();
     expect(clicks).toBe(1);
   });
+  it('shows a note instead of the action while it is set', async () => {
+    const fixture = await render({ reason: 'checkmate', winner: 'w' }, 'w');
+    fixture.componentRef.setInput('note', 'Waiting for your friend…');
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('button')).toBeNull();
+    expect(el.querySelector('.note')?.textContent).toContain('Waiting for your friend…');
+  });
 });

@@ -1,0 +1,141 @@
+@use '../../shared/game-layout' as game;
+
+:host {
+  display: block;
+}
+
+@include game.game-layout($reserve: 280px);
+
+.top {
+  order: 1;
+}
+chess-player-card:not(.top) {
+  order: 3;
+}
+
+.connection {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 auto 14px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px 14px;
+  border: var(--edge) solid var(--kin-color-warning-edge);
+  border-radius: 999px;
+  background: var(--kin-color-warning-subtle);
+  color: var(--kin-color-warning-text);
+  font-size: 14px;
+  font-weight: 800;
+
+  kin-icon {
+    font-size: 18px;
+  }
+  &.offline {
+    border-color: var(--kin-color-danger-edge);
+    background: var(--kin-color-danger-subtle);
+    color: var(--kin-color-danger-text);
+  }
+}
+
+.center {
+  display: grid;
+  justify-items: center;
+  padding-top: 12px;
+}
+.restoring {
+  width: min(100%, 420px);
+}
+
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  chess-mascot {
+    flex: none;
+    width: 52px;
+    height: 52px;
+  }
+}
+
+.status-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.status {
+  margin: 0;
+  color: var(--heading);
+  font-size: 20px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+
+  kin-icon {
+    font-size: 18px;
+  }
+}
+
+// Small sticker notices in the side column: away countdown, draw offer, room closed.
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  padding: 10px 12px;
+  border: var(--edge) solid var(--kin-color-primary-edge);
+  border-bottom-width: var(--lip);
+  border-radius: var(--r-md);
+  background: var(--kin-color-primary-subtle);
+  color: var(--kin-color-primary-text);
+  font-size: 15px;
+  font-weight: 800;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  kin-icon {
+    flex: none;
+    font-size: 20px;
+  }
+  &.warn,
+  &.closed {
+    border-color: var(--kin-color-warning-edge);
+    background: var(--kin-color-warning-subtle);
+    color: var(--kin-color-warning-text);
+  }
+  &.warn {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+  }
+}
+
+.offer-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+// Four longer labels than the other modes: let both columns shrink to the side column's width.
+.actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  button {
+    padding-inline: 8px;
+  }
+}

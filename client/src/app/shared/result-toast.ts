@@ -102,7 +102,9 @@ const TONE_ICON: Record<ResultTone, string> = {
           <p class="title display">{{ c.title }}</p>
           <p class="text">{{ c.text }}</p>
         </div>
-        @if (actionLabel()) {
+        @if (note(); as n) {
+          <span class="note" role="status">{{ n }}</span>
+        } @else if (actionLabel()) {
           <button
             kinButton
             type="button"
@@ -190,6 +192,14 @@ const TONE_ICON: Record<ResultTone, string> = {
     button {
       flex: none;
     }
+    .note {
+      flex: none;
+      max-width: 40%;
+      color: var(--tone-ink);
+      font-size: 13px;
+      font-weight: 800;
+      text-align: end;
+    }
     @keyframes toast-in {
       from {
         opacity: 0;
@@ -208,6 +218,8 @@ export class ResultToastComponent {
   /** The viewer's colour; null = neutral (Pass & play). */
   readonly perspective = input<Color | null>(null);
   readonly actionLabel = input('');
+  /** Shown instead of the action while set (e.g. "Waiting for your friend…" after Rematch). */
+  readonly note = input<string | null>(null);
   readonly action = output<void>();
 
   protected readonly copy = computed(() => {

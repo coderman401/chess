@@ -1,0 +1,246 @@
+@if (connectionText(); as c) {
+  <div
+    class="connection"
+    [class.offline]="connection() === 'offline'"
+    role="status"
+    data-testid="connection"
+  >
+    <kin-icon>{{ connection() === 'offline' ? 'cloud_off' : 'sync' }}</kin-icon> {{ c }}
+  </div>
+}
+
+@switch (view()) {
+  @case ('lobby') {
+    <chess-online-lobby
+      [inviteCode]="inviteCode()"
+      [busy]="busy()"
+      [error]="lobbyError()"
+      (create)="create($event)"
+      (join)="join($event)"
+    />
+  }
+
+  @case ('restoring') {
+    <section class="center" data-testid="restoring">
+      <kin-card variant="elevated" class="panel restoring">
+        <div class="status-row">
+          <chess-mascot mood="wait" />
+          <div class="status-copy">
+            <p class="status display">Getting your game back…</p>
+            <p class="note">Reconnecting to your room.</p>
+          </div>
+        </div>
+        <button
+          kinButton
+          type="button"
+          size="sm"
+          variant="text"
+          color="neutral"
+          data-testid="forget"
+          (click)="newRoom()"
+        >
+          Leave this game
+        </button>
+      </kin-card>
+    </section>
+  }
+
+  @case ('invite') {
+    <chess-online-invite
+      [code]="room()!.id"
+      [minutes]="room()!.timeControlMinutes"
+      (leave)="newRoom()"
+    />
+  }
+
+  @case ('game') {
+    <div class="layout">
+      <section class="play" aria-label="Board">
+        @let o = players().opp;
+        <chess-player-card
+          data-testid="opponent-card"
+          [class.top]="!flipped()"
+          [name]="o.name"
+          [color]="o.color"
+          [score]="o.score"
+          [clockMs]="o.clockMs"
+          [running]="o.running"
+          [captured]="o.captured"
+          [materialDiff]="o.materialDiff"
+          [badge]="o.away ? 'offline' : null"
+          badgeColor="warning"
+          [isTurn]="o.isTurn"
+        />
+
+        <div class="board-card">
+          <chess-board
+            [fen]="fen()"
+            [orientation]="orientation()"
+            [interactive]="interactive()"
+            [legalTargets]="legalTargets()"
+            [lastMove]="lastMove()"
+            [checkSquare]="checkSquare()"
+            (move)="onMove($event)"
+          />
+        </div>
+
+        @let y = players().you;
+        <chess-player-card
+          data-testid="you-card"
+          [class.top]="flipped()"
+          [name]="y.name"
+          [color]="y.color"
+          [score]="y.score"
+          [clockMs]="y.clockMs"
+          [running]="y.running"
+          [captured]="y.captured"
+          [materialDiff]="y.materialDiff"
+          [badge]="y.away ? 'offline' : null"
+          badgeColor="warning"
+          [isTurn]="y.isTurn"
+        />
+      </section>
+
+      <aside class="side" aria-label="Game controls">
+        <kin-card variant="elevated" class="panel">
+          <div class="status-row">
+            <chess-mascot [mood]="mood()" />
+            <div class="status-copy">
+              <p class="status display" data-testid="status" aria-live="polite">
+                {{ statusText() }}
+              </p>
+              <p class="note"><kin-icon>timer</kin-icon> {{ timeLabel() }}</p>
+            </div>
+          </div>
+        </kin-card>
+
+        @if (abandonMs() !== null) {
+          <div class="notice warn" role="status" data-testid="abandon">
+            <kin-icon>wifi_off</kin-icon>
+            <span>
+              @if (abandonSeconds() > 0) {
+                {{ players().opp.name }} disconnected — you can claim the win in
+                {{ abandonSeconds() }}s
+              } @else {
+                {{ players().opp.name }} disconnected — claiming the win…
+              }
+            </span>
+          </div>
+        }
+
+        @if (incomingDraw()) {
+          <div class="notice offer" role="group" aria-label="Draw offer" data-testid="draw-offer">
+            <span><kin-icon>handshake</kin-icon> {{ players().opp.name }} offers a draw</span>
+            <div class="offer-buttons">
+              <button
+                kinButton
+                type="button"
+                size="sm"
+                color="primary"
+                data-testid="accept-draw"
+                (click)="respondDraw(true)"
+              >
+                Accept
+              </button>
+              <button
+                kinButton
+                type="button"
+                size="sm"
+                variant="outlined"
+                color="neutral"
+                data-testid="decline-draw"
+                (click)="respondDraw(false)"
+              >
+                Decline
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (closed()) {
+          <div class="notice closed" role="status" data-testid="closed">
+            <span><kin-icon>person_off</kin-icon> Your friend left. This room is closed.</span>
+            <button
+              kinButton
+              type="button"
+              size="sm"
+              color="primary"
+              data-testid="new-room"
+              (click)="newRoom()"
+            >
+              New room
+            </button>
+          </div>
+        } @else if (friendRematch() && !askedRematch()) {
+          <div class="notice" role="status" data-testid="friend-rematch">
+            <kin-icon>replay</kin-icon> {{ players().opp.name }} wants a rematch
+          </div>
+        }
+
+        <kin-card variant="elevated" class="panel moves">
+          <h2 class="label">Moves</h2>
+          <chess-move-list [moves]="history()" />
+        </kin-card>
+
+        <div class="actions">
+          <button
+            kinButton
+            type="button"
+            size="sm"
+            variant="outlined"
+            color="neutral"
+            data-testid="offer-draw"
+            [disabled]="!playing() || room()!.drawOffer !== null"
+            (click)="offerDraw()"
+          >
+            <kin-icon>handshake</kin-icon> {{ drawOffered() ? 'Draw offered' : 'Offer draw' }}
+          </button>
+          <button
+            kinButton
+            type="button"
+            size="sm"
+            variant="outlined"
+            color="danger"
+            data-testid="resign"
+            [disabled]="!playing()"
+            (click)="resign()"
+          >
+            <kin-icon>flag</kin-icon> Resign
+          </button>
+          <button
+            kinButton
+            type="button"
+            size="sm"
+            variant="outlined"
+            color="neutral"
+            data-testid="flip"
+            [attr.aria-pressed]="flipped()"
+            (click)="flip()"
+          >
+            <kin-icon>swap_vert</kin-icon> Flip board
+          </button>
+          <button
+            kinButton
+            type="button"
+            size="sm"
+            variant="outlined"
+            color="neutral"
+            data-testid="leave"
+            (click)="leaveRoom()"
+          >
+            <kin-icon>logout</kin-icon> Leave room
+          </button>
+        </div>
+      </aside>
+    </div>
+
+    <chess-result-toast
+      [result]="result()"
+      [perspective]="me()"
+      [actionLabel]="toastAction()"
+      [note]="toastNote()"
+      (action)="toastActionClicked()"
+    />
+  }
+}
+<chess-confetti [fire]="confetti()" />
