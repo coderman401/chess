@@ -307,15 +307,59 @@ describe('PassPlayPage', () => {
     expect(boardDe()).toBeNull();
   });
 
-  it('New game from the result toast goes straight to the setup card', async () => {
-    await create();
-    await start();
-    await move('e2', 'e4');
-    await click('resign');
-    openConfirm.mockClear();
-    el.querySelector<HTMLButtonElement>('chess-result-toast button')!.click();
-    await settle();
-    expect(openConfirm).not.toHaveBeenCalled();
-    expect(boardDe()).toBeNull();
+  describe('after the result toast clears', () => {
+    /** Ends a game by resignation with timers faked, so the toast's 3 s can be stepped through. */
+    async function resignFaked() {
+      await create();
+      await start();
+      await move('e2', 'e4');
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      button('resign').click();
+      await vi.advanceTimersByTimeAsync(0);
+      await fixture.whenStable();
+      openConfirm.mockClear();
+    }
+    async function advance(ms: number) {
+      await vi.advanceTimersByTimeAsync(ms);
+      await fixture.whenStable();
+    }
+    const toast = () => el.querySelector('chess-result-toast .toast');
+
+    it('shows no action, clears after 3 s and then asks about a new game', async () => {
+      await resignFaked();
+      expect(toast()?.textContent).toContain('wins');
+      expect(el.querySelector('chess-result-toast button')).toBeNull();
+      await advance(2_900);
+      expect(toast()).not.toBeNull();
+      expect(openConfirm).not.toHaveBeenCalled();
+      await advance(200);
+      expect(toast()).toBeNull();
+      expect(openConfirm).toHaveBeenCalledTimes(1);
+      expect(openConfirm.mock.calls[0][0].title).toBe('Play a new game?');
+      // Accepting goes straight to the setup card, without a second confirm.
+      expect(boardDe()).toBeNull();
+      expect(button('start')).not.toBeNull();
+    });
+
+    it('keeps the finished board when the popup is declined', async () => {
+      await resignFaked();
+      confirmAnswer = false; // the resign went through; now decline the new-game popup
+      await advance(3_100);
+      expect(openConfirm).toHaveBeenCalledTimes(1);
+      expect(boardDe()).not.toBeNull();
+      expect(el.textContent).toContain('wins');
+      expect(board().interactive()).toEqual([]);
+      expect(button('new-game')).not.toBeNull(); // still reachable from the controls
+    });
+
+    it('does not ask if a new game was started before the toast cleared', async () => {
+      await resignFaked();
+      await advance(1_000);
+      button('new-game').click();
+      await advance(0);
+      openConfirm.mockClear();
+      await advance(5_000);
+      expect(openConfirm).not.toHaveBeenCalled();
+    });
   });
 });

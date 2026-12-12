@@ -4,7 +4,7 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { KinConfirmDialog } from '@thehoperitual/ui/confirm-dialog';
 import { KinToastService } from '@thehoperitual/ui/toast';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { BoardComponent } from '../../board/board';
 import { Color, MoveInput } from '../../chess/types';
 import { SoundService } from '../../shared/sound.service';
@@ -157,7 +157,7 @@ describe('OnlinePage', () => {
     played = [];
     toasts = [];
     confirmAnswer = true;
-    openConfirm = vi.fn(() => ({ afterClosed: () => of(confirmAnswer) }));
+    openConfirm = vi.fn(() => ({ afterClosed: () => of(confirmAnswer), close: vi.fn() }));
     query = {};
     TestBed.configureTestingModule({
       providers: [
@@ -469,24 +469,115 @@ describe('OnlinePage', () => {
     expect(board().orientation()).toBe('b');
   });
 
-  it('shows the result with Rematch, then "Waiting for your friend…" after pressing it', async () => {
-    await create();
-    sock.enter(state(), 'w');
-    await settle();
-    await set({
-      status: 'finished',
-      result: { winner: 'w', reason: 'checkmate' },
-      players: { w: player('Ann', { score: 1 }), b: player('Bob') },
+  describe('after the game ends', () => {
+    const FINISHED = { status: 'finished', result: { winner: 'w', reason: 'checkmate' } } as const;
+    const toast = () => el.querySelector('chess-result-toast .toast');
+
+    /** Enters a room with fake timers on, so the toast's 3 s can be stepped through. */
+    async function enterFaked(st: PublicRoomState, you: 'w' | 'b' = 'w') {
+      await create();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      sock.enter(st, you);
+      await advance(0);
+    }
+    async function advance(ms: number) {
+      await vi.advanceTimersByTimeAsync(ms);
+      await fixture.whenStable();
+    }
+    async function setFaked(st: Partial<PublicRoomState>) {
+      sock.room.update((r) => ({ ...r!, serverNow: Date.now(), ...st }));
+      await advance(0);
+    }
+
+    it('shows the toast with no action, then offers a rematch in a popup', async () => {
+      await enterFaked(state());
+      await setFaked({
+        ...FINISHED,
+        players: { w: player('Ann', { score: 1 }), b: player('Bob') },
+      });
+      expect(played).toContain('win');
+      expect(toast()?.textContent).toContain('You won!');
+      expect(el.querySelector('chess-result-toast button')).toBeNull();
+      await advance(2_900);
+      expect(openConfirm).not.toHaveBeenCalled();
+      await advance(200);
+      expect(toast()).toBeNull();
+      expect(openConfirm).toHaveBeenCalledTimes(1);
+      expect(openConfirm.mock.calls[0][0].title).toBe('Play again?');
+      expect(openConfirm.mock.calls[0][0].confirmButtonConfig.text).toBe('Rematch');
+      expect(sock.rematch).toHaveBeenCalledTimes(1);
+
+      await setFaked({ rematch: { w: true, b: false } });
+      expect(byId('rematch-waiting')?.textContent).toContain('Waiting for your friend…');
+      expect(byId('rematch')).toBeNull();
     });
-    expect(played).toContain('win');
-    const toast = el.querySelector('chess-result-toast')!;
-    expect(toast.textContent).toContain('You won!');
-    toast.querySelector<HTMLButtonElement>('button')!.click();
-    await settle();
-    expect(sock.rematch).toHaveBeenCalled();
-    await set({ rematch: { w: true, b: false } });
-    expect(toast.textContent).toContain('Waiting for your friend…');
-    expect(toast.querySelector('button')).toBeNull();
+
+    it('mentions a rematch your friend already asked for', async () => {
+      await enterFaked(state({ ...FINISHED, rematch: { w: false, b: true } }));
+      expect(byId('friend-rematch')?.textContent).toContain('Bob wants a rematch');
+      await advance(3_100);
+      expect(openConfirm.mock.calls[0][0].message).toContain('Bob wants a rematch');
+    });
+
+    it('leaves the Rematch button in the panel when the popup is declined', async () => {
+      confirmAnswer = false;
+      await enterFaked(state(FINISHED));
+      await advance(3_100);
+      expect(openConfirm).toHaveBeenCalledTimes(1);
+      expect(sock.rematch).not.toHaveBeenCalled();
+      expect(boardDe()).not.toBeNull();
+      byId<HTMLButtonElement>('rematch')!.click();
+      await advance(0);
+      expect(sock.rematch).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not ask again when you already asked for the rematch', async () => {
+      await enterFaked(state({ ...FINISHED, rematch: { w: true, b: false } }));
+      await advance(3_100);
+      expect(openConfirm).not.toHaveBeenCalled();
+    });
+
+    it('offers a new room instead once your friend has left', async () => {
+      await enterFaked(
+        state({ status: 'finished', result: { winner: 'w', reason: 'left' }, closed: true }),
+      );
+      expect(toast()?.textContent).toContain('Your friend left');
+      await advance(3_100);
+      expect(openConfirm.mock.calls[0][0].title).toBe('Your friend left');
+      expect(openConfirm.mock.calls[0][0].confirmButtonConfig.text).toBe('New room');
+      expect(sock.leave).toHaveBeenCalledTimes(1);
+      expect(sock.rematch).not.toHaveBeenCalled();
+    });
+
+    it('closes the popup when the game restarts under it', async () => {
+      const closed = new Subject<boolean>();
+      const close = vi.fn(() => closed.next(false));
+      openConfirm.mockReturnValueOnce({ afterClosed: () => closed, close });
+      await enterFaked(state(FINISHED));
+      await advance(3_100);
+      expect(openConfirm).toHaveBeenCalledTimes(1);
+      expect(close).not.toHaveBeenCalled();
+      await setFaked({
+        gameNumber: 2,
+        status: 'playing',
+        result: null,
+        rematch: { w: false, b: false },
+      });
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(sock.rematch).not.toHaveBeenCalled();
+    });
+
+    it('locks Rematch while not connected', async () => {
+      confirmAnswer = false;
+      await enterFaked(state(FINISHED));
+      await advance(3_100);
+      sock.connection.set('offline');
+      await advance(0);
+      expect(byId<HTMLButtonElement>('rematch')!.disabled).toBe(true);
+      sock.connection.set('connected');
+      await advance(0);
+      expect(byId<HTMLButtonElement>('rematch')!.disabled).toBe(false);
+    });
   });
 
   it('plays the lose sound for a loss and no confetti', async () => {
@@ -594,19 +685,6 @@ describe('OnlinePage', () => {
     for (const id of ['offer-draw', 'resign', 'leave']) {
       expect(byId<HTMLButtonElement>(id)!.disabled, id).toBe(false);
     }
-  });
-
-  it('hides Rematch / New room while not connected', async () => {
-    await create();
-    sock.enter(state({ status: 'finished', result: { winner: 'w', reason: 'checkmate' } }), 'w');
-    sock.connection.set('offline');
-    await settle();
-    const toast = el.querySelector('chess-result-toast')!;
-    expect(toast.querySelector('button')).toBeNull();
-    expect(toast.textContent).toContain('Reconnecting…');
-    sock.connection.set('connected');
-    await settle();
-    expect(toast.querySelector('button')?.textContent).toContain('Rematch');
   });
 
   it('keeps your pending move through an unrelated room update before the echo', async () => {

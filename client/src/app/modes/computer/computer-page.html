@@ -169,10 +169,5 @@
   </aside>
 </div>
 
-<chess-result-toast
-  [result]="result()"
-  [perspective]="human"
-  actionLabel="New game"
-  (action)="newGame()"
-/>
+<chess-result-toast [result]="result()" [perspective]="human" (cleared)="onResultCleared()" />
 <chess-confetti [fire]="confetti()" />

@@ -174,9 +174,29 @@
               New room
             </button>
           </div>
-        } @else if (friendRematch() && !askedRematch()) {
-          <div class="notice" role="status" data-testid="friend-rematch">
-            <kin-icon>replay</kin-icon> {{ players().opp.name }} wants a rematch
+        } @else if (finished()) {
+          <div class="notice offer" role="group" aria-label="Rematch" data-testid="rematch-offer">
+            @if (askedRematch()) {
+              <span data-testid="rematch-waiting">
+                <kin-icon>hourglass_top</kin-icon> Waiting for your friend…
+              </span>
+            } @else {
+              <span [attr.data-testid]="friendRematch() ? 'friend-rematch' : null">
+                <kin-icon>replay</kin-icon>
+                {{ friendRematch() ? players().opp.name + ' wants a rematch' : 'Play again?' }}
+              </span>
+              <button
+                kinButton
+                type="button"
+                size="sm"
+                color="primary"
+                data-testid="rematch"
+                [disabled]="!connected()"
+                (click)="rematch()"
+              >
+                Rematch
+              </button>
+            }
           </div>
         }
 
@@ -238,13 +258,7 @@
       </aside>
     </div>
 
-    <chess-result-toast
-      [result]="result()"
-      [perspective]="me()"
-      [actionLabel]="toastAction()"
-      [note]="toastNote()"
-      (action)="toastActionClicked()"
-    />
+    <chess-result-toast [result]="result()" [perspective]="me()" (cleared)="onResultCleared()" />
   }
 }
 <chess-confetti [fire]="confetti()" />

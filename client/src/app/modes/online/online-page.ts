@@ -14,6 +14,7 @@ import { ButtonComponent } from '@thehoperitual/ui/button';
 import { CardComponent } from '@thehoperitual/ui/card';
 import { KinConfirmDialog, KinConfirmDialogData } from '@thehoperitual/ui/confirm-dialog';
 import { IconComponent } from '@thehoperitual/ui/icon';
+import { KinDialogRef } from '@thehoperitual/ui/dialog';
 import { KinToastService } from '@thehoperitual/ui/toast';
 import { firstValueFrom } from 'rxjs';
 import { BoardComponent } from '../../board/board';
@@ -135,6 +136,8 @@ export class OnlinePage {
   private readonly abandonClaim = new Claim(() => this.sock.claimAbandon());
   private lowWarned = '';
   private prevRoom: PublicRoomState | null = null;
+  /** The "play again?" popup while it is open. */
+  private nextGameDialog: KinDialogRef<boolean> | null = null;
 
   protected readonly connection = this.sock.connection;
   protected readonly connected = computed(() => this.connection() === 'connected');
@@ -274,11 +277,7 @@ export class OnlinePage {
     if (r) return r.winner === null ? 'idle' : r.winner === this.me() ? 'happy' : 'sad';
     return this.turn() === this.me() ? 'idle' : 'think';
   });
-  protected readonly toastAction = computed(() => (this.closed() ? 'New room' : 'Rematch'));
-  protected readonly toastNote = computed(() => {
-    if (!this.connected()) return 'Reconnecting…';
-    return !this.closed() && this.askedRematch() ? 'Waiting for your friend…' : null;
-  });
+  protected readonly finished = computed(() => this.status() === 'finished');
 
   constructor() {
     this.sock.connect();
@@ -287,7 +286,10 @@ export class OnlinePage {
       untracked(() => this.onRoomChange(r));
     });
     const timer = setInterval(() => this.tick(), TICK_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      this.nextGameDialog?.close(false);
+    });
   }
 
   // ---- server state --------------------------------------------------------------------------
@@ -296,6 +298,18 @@ export class OnlinePage {
   private onRoomChange(r: PublicRoomState | null): void {
     const prev = this.prevRoom;
     this.prevRoom = r;
+    // The popup is about this finished game: close it once the game restarts or the room closes.
+    if (
+      this.nextGameDialog &&
+      (!r ||
+        !prev ||
+        r.id !== prev.id ||
+        r.status !== 'finished' ||
+        r.gameNumber !== prev.gameNumber ||
+        r.closed !== prev.closed)
+    ) {
+      this.nextGameDialog.close(false);
+    }
     if (!r || !prev || prev.id !== r.id || !this.you()) return;
     if (r.gameNumber !== prev.gameNumber) {
       this.sound.play('tap'); // rematch: a fresh game with colours swapped
@@ -399,10 +413,45 @@ export class OnlinePage {
     if (ok && this.playing()) this.fail(await this.sock.resign());
   }
 
-  /** The result toast's action: Rematch, or New room once the friend has left. */
-  protected async toastActionClicked(): Promise<void> {
-    if (this.closed()) return this.newRoom();
+  protected async rematch(): Promise<void> {
     this.fail(await this.sock.rematch());
+  }
+
+  /**
+   * The result toast has cleared: ask whether to play again (Rematch, or New room once the
+   * friend has left). Skipped if you already asked for the rematch from the panel.
+   */
+  protected async onResultCleared(): Promise<void> {
+    if (!this.finished() || this.askedRematch() || this.nextGameDialog) return;
+    const closed = this.closed();
+    const friend = this.players().opp.name;
+    const ref = this.confirmDialog.openConfirm(
+      closed
+        ? {
+            title: 'Your friend left',
+            message: 'This room is closed. Start a new room to play again.',
+            icon: 'person_off',
+            iconColor: 'primary',
+            confirmButtonConfig: { text: 'New room', color: 'primary' },
+            cancelButtonConfig: { text: 'Not now' },
+          }
+        : {
+            title: 'Play again?',
+            message: this.friendRematch()
+              ? `${friend} wants a rematch.`
+              : `Ask ${friend} for a rematch. Colours swap.`,
+            icon: 'replay',
+            iconColor: 'primary',
+            confirmButtonConfig: { text: 'Rematch', color: 'primary' },
+            cancelButtonConfig: { text: 'Not now' },
+          },
+    );
+    this.nextGameDialog = ref;
+    const yes = (await firstValueFrom(ref.afterClosed(), { defaultValue: false })) === true;
+    if (this.nextGameDialog === ref) this.nextGameDialog = null;
+    if (!yes) return;
+    if (closed) await this.newRoom();
+    else await this.rematch();
   }
 
   protected async leaveRoom(): Promise<void> {

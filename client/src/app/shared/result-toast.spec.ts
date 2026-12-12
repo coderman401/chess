@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Color, GameResult, ResultReason } from '../chess/types';
-import { describeResult, ResultToastComponent } from './result-toast';
+import { describeResult, RESULT_TOAST_MS, ResultToastComponent } from './result-toast';
 
 const REASONS: ResultReason[] = [
   'checkmate',
@@ -136,36 +136,73 @@ describe('ResultToastComponent', () => {
     const fixture = TestBed.createComponent(ResultToastComponent);
     fixture.componentRef.setInput('result', result);
     fixture.componentRef.setInput('perspective', perspective);
-    fixture.componentRef.setInput('actionLabel', 'New game');
     await fixture.whenStable();
     return fixture;
+  }
+  const toastOf = (f: { nativeElement: unknown }) =>
+    (f.nativeElement as HTMLElement).querySelector('.toast');
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+  afterEach(() => vi.useRealTimers());
+
+  async function advance(f: { whenStable: () => Promise<unknown> }, ms: number) {
+    await vi.advanceTimersByTimeAsync(ms);
+    await f.whenStable();
   }
 
   it('renders nothing without a result', async () => {
     const fixture = await render(null, 'w');
-    expect((fixture.nativeElement as HTMLElement).querySelector('.toast')).toBeNull();
+    expect(toastOf(fixture)).toBeNull();
   });
 
-  it('shows the title, text, tone and action', async () => {
+  it('shows the title, text and tone, with no button', async () => {
     const fixture = await render({ reason: 'checkmate', winner: 'w' }, 'w');
-    const el = fixture.nativeElement as HTMLElement;
-    const toast = el.querySelector('.toast')!;
+    const toast = toastOf(fixture)!;
     expect(toast.classList).toContain('toast--win');
     expect(toast.textContent).toContain('You won!');
     expect(toast.textContent).toContain('Checkmate');
-    let clicks = 0;
-    fixture.componentInstance.action.subscribe(() => clicks++);
-    const btn = el.querySelector<HTMLButtonElement>('button')!;
-    expect(btn.textContent).toContain('New game');
-    btn.click();
-    expect(clicks).toBe(1);
+    expect((fixture.nativeElement as HTMLElement).querySelector('button')).toBeNull();
   });
-  it('shows a note instead of the action while it is set', async () => {
+
+  it('clears itself after 3 seconds and emits cleared once', async () => {
     const fixture = await render({ reason: 'checkmate', winner: 'w' }, 'w');
-    fixture.componentRef.setInput('note', 'Waiting for your friend…');
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('button')).toBeNull();
-    expect(el.querySelector('.note')?.textContent).toContain('Waiting for your friend…');
+    let cleared = 0;
+    fixture.componentInstance.cleared.subscribe(() => cleared++);
+    expect(RESULT_TOAST_MS).toBe(3000);
+    await advance(fixture, 2_999);
+    expect(toastOf(fixture)).not.toBeNull();
+    expect(cleared).toBe(0);
+    await advance(fixture, 1);
+    expect(toastOf(fixture)).toBeNull();
+    expect(cleared).toBe(1);
+    await advance(fixture, 10_000);
+    expect(cleared).toBe(1);
+  });
+
+  it('does not restart for a new object holding the same result', async () => {
+    const fixture = await render({ reason: 'checkmate', winner: 'w' }, 'w');
+    let cleared = 0;
+    fixture.componentInstance.cleared.subscribe(() => cleared++);
+    await advance(fixture, 2_000);
+    fixture.componentRef.setInput('result', { reason: 'checkmate', winner: 'w' });
+    await advance(fixture, 1_100);
+    expect(cleared).toBe(1);
+    expect(toastOf(fixture)).toBeNull();
+  });
+
+  it('never emits if the result goes away first, and shows again for the next result', async () => {
+    const fixture = await render({ reason: 'checkmate', winner: 'w' }, 'w');
+    let cleared = 0;
+    fixture.componentInstance.cleared.subscribe(() => cleared++);
+    await advance(fixture, 1_000);
+    fixture.componentRef.setInput('result', null);
+    await advance(fixture, 5_000);
+    expect(cleared).toBe(0);
+
+    fixture.componentRef.setInput('result', { reason: 'stalemate', winner: null });
+    await advance(fixture, 0);
+    expect(toastOf(fixture)?.textContent).toContain('Draw');
+    await advance(fixture, 3_000);
+    expect(cleared).toBe(1);
   });
 });
