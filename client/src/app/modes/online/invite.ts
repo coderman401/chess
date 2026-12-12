@@ -5,7 +5,6 @@ import { CardComponent } from '@thehoperitual/ui/card';
 import { IconComponent } from '@thehoperitual/ui/icon';
 import { KinToastService } from '@thehoperitual/ui/toast';
 import { TimeControl } from '../../chess/types';
-import { MascotComponent } from '../../shared/mascot';
 
 /**
  * Shown to the room creator until the friend joins: the room code with Share (where the browser
@@ -14,12 +13,11 @@ import { MascotComponent } from '../../shared/mascot';
 @Component({
   selector: 'chess-online-invite',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CardComponent, ButtonComponent, IconComponent, MascotComponent],
+  imports: [CardComponent, ButtonComponent, IconComponent],
   template: `
     <kin-card variant="elevated" class="card" data-testid="invite">
       <div class="body">
         <div class="head">
-          <chess-mascot mood="wait" />
           <div>
             <h2 class="display title">Invite a friend</h2>
             <p class="text">Send them the link or the code. The game starts when they join.</p>
@@ -101,12 +99,6 @@ import { MascotComponent } from '../../shared/mascot';
       display: flex;
       align-items: center;
       gap: 14px;
-
-      chess-mascot {
-        flex: none;
-        width: 72px;
-        height: 72px;
-      }
     }
     .title {
       margin: 0;

@@ -24,7 +24,6 @@
     <section class="center" data-testid="restoring">
       <kin-card variant="elevated" class="panel restoring">
         <div class="status-row">
-          <chess-mascot mood="wait" />
           <div class="status-copy">
             <p class="status display">Getting your game back…</p>
             <p class="note">Reconnecting to your room.</p>
@@ -104,7 +103,6 @@
       <aside class="side" aria-label="Game controls">
         <kin-card variant="elevated" class="panel">
           <div class="status-row">
-            <chess-mascot [mood]="mood()" />
             <div class="status-copy">
               <p class="status display" data-testid="status" aria-live="polite">
                 {{ statusText() }}
@@ -258,7 +256,12 @@
       </aside>
     </div>
 
-    <chess-result-toast [result]="result()" [perspective]="me()" (cleared)="onResultCleared()" />
+    <chess-result-toast
+      [result]="result()"
+      [perspective]="me()"
+      countdownLabel="Rematch in"
+      (cleared)="onResultCleared()"
+    />
   }
 }
 <chess-confetti [fire]="confetti()" />

@@ -26,7 +26,6 @@ import { Color, Difficulty, GameResult, MoveInput, TimeControl } from '../../che
 import { DIFFICULTIES, TIME_OPTIONS_COMPUTER } from '../../engine/difficulty';
 import { StockfishService } from '../../engine/stockfish.service';
 import { ConfettiComponent } from '../../shared/confetti';
-import { MascotComponent, MascotMood } from '../../shared/mascot';
 import { MoveListComponent } from '../../shared/move-list';
 import { LOW_TIME_MS, PlayerCardComponent } from '../../shared/player-card';
 import { ResultToastComponent } from '../../shared/result-toast';
@@ -62,7 +61,6 @@ const LEVELS: Difficulty[] = ['easy', 'hard', 'expert'];
   imports: [
     BoardComponent,
     PlayerCardComponent,
-    MascotComponent,
     MoveListComponent,
     ResultToastComponent,
     ConfettiComponent,
@@ -153,11 +151,6 @@ export class ComputerPage {
   protected readonly editableTime = computed(() => DIFFICULTIES[this.difficulty()].editable);
   /** With the board flipped, the computer sits at the bottom. */
   protected readonly computerOnTop = computed(() => this.orientation() === this.human);
-  protected readonly mood = computed<MascotMood>(() => {
-    const r = this.result();
-    if (r) return r.winner === this.human ? 'happy' : r.winner === this.computer ? 'sad' : 'idle';
-    return this.thinking() ? 'think' : 'idle';
-  });
 
   constructor() {
     this.restore();

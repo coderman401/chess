@@ -19,7 +19,6 @@ import { LocalGame } from '../../chess/local-game';
 import { Color, GameResult, MoveInput, TimeControl } from '../../chess/types';
 import { TIME_OPTIONS_TWO_PLAYER } from '../../engine/difficulty';
 import { ConfettiComponent } from '../../shared/confetti';
-import { MascotComponent, MascotMood } from '../../shared/mascot';
 import { MoveListComponent } from '../../shared/move-list';
 import { LOW_TIME_MS, PlayerCardComponent } from '../../shared/player-card';
 import { describeResult, ResultToastComponent } from '../../shared/result-toast';
@@ -44,7 +43,6 @@ const other = (c: Color): Color => (c === 'w' ? 'b' : 'w');
   imports: [
     BoardComponent,
     PlayerCardComponent,
-    MascotComponent,
     MoveListComponent,
     ResultToastComponent,
     ConfettiComponent,
@@ -126,7 +124,6 @@ export class PassPlayPage {
     const m = this.minutes();
     return m === null ? 'Free time' : `${m} min each`;
   });
-  protected readonly mood = computed<MascotMood>(() => (this.result()?.winner ? 'happy' : 'idle'));
 
   constructor() {
     this.restore();

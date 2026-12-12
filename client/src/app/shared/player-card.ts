@@ -25,7 +25,7 @@ const ORDER: PieceType[] = ['p', 'n', 'b', 'r', 'q', 'k'];
 /**
  * One side of the match strip: avatar, name (+ badge such as "offline" / "thinking…"), the
  * pieces this player has captured with their material lead, an optional room score, and the
- * clock. Project `[avatar]` content (e.g. the mascot) to replace the default king tile.
+ * clock. Project `[avatar]` content to replace the default king tile.
  */
 @Component({
   selector: 'chess-player-card',
@@ -113,13 +113,6 @@ const ORDER: PieceType[] = ['p', 'n', 'b', 'r', 'q', 'k'];
       height: 42px;
       border-radius: 12px;
       background: var(--fill);
-    }
-    .avatar:has(chess-mascot) {
-      background: none;
-    }
-    .avatar ::ng-deep chess-mascot {
-      width: 46px;
-      height: 46px;
     }
     .king,
     .king ::ng-deep svg {

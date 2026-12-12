@@ -6,7 +6,6 @@ import { of } from 'rxjs';
 import { BoardComponent } from '../../board/board';
 import { Difficulty, MoveInput } from '../../chess/types';
 import { EngineStatus, StockfishService } from '../../engine/stockfish.service';
-import { MascotComponent } from '../../shared/mascot';
 import { SoundService } from '../../shared/sound.service';
 import { StatsService } from '../../shared/stats.service';
 import { COMPUTER_STORAGE_KEY } from './computer-game';
@@ -83,8 +82,6 @@ describe('ComputerPage', () => {
 
   const board = () =>
     fixture.debugElement.query(By.directive(BoardComponent)).componentInstance as BoardComponent;
-  const mascot = () =>
-    fixture.debugElement.query(By.directive(MascotComponent)).componentInstance as MascotComponent;
   const button = (id: string) => el.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!;
 
   async function humanMove(from: string, to: string) {
@@ -159,7 +156,7 @@ describe('ComputerPage', () => {
     await vi.advanceTimersByTimeAsync(59);
     await settle();
     expect(board().fen()).toBe(AFTER_E4);
-    expect(mascot().mood()).toBe('think');
+    expect(el.querySelector('[data-testid="computer-card"]')?.textContent).toContain('thinking…');
     await vi.advanceTimersByTimeAsync(1);
     await settle();
     expect(board().fen().split(' ')[0]).toBe('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR');
@@ -173,17 +170,14 @@ describe('ComputerPage', () => {
     expect(board().fen().split(' ')[1]).toBe('w');
   });
 
-  it('shows "thinking…" and the thinking mascot while the engine searches', async () => {
+  it('shows "thinking…" on the computer card while the engine searches', async () => {
     await create();
-    expect(mascot().mood()).toBe('idle');
     await humanMove('e2', 'e4');
     expect(el.querySelector('[data-testid="computer-card"]')?.textContent).toContain('thinking…');
-    expect(mascot().mood()).toBe('think');
     await engineReply({ from: 'e7', to: 'e5' });
     expect(el.querySelector('[data-testid="computer-card"]')?.textContent).not.toContain(
       'thinking',
     );
-    expect(mascot().mood()).toBe('idle');
   });
 
   it('Undo while thinking cancels the search and never applies the late reply', async () => {
@@ -336,7 +330,6 @@ describe('ComputerPage', () => {
       draws: 0,
     });
     expect(played).toEqual(['lowtime', 'lose']); // the low-time beep at 20 s, then the loss
-    expect(mascot().mood()).toBe('sad');
     expect(board().interactive()).toEqual([]);
   });
 
@@ -367,7 +360,6 @@ describe('ComputerPage', () => {
     expect(played).toEqual(['win']);
     expect(el.textContent).toContain('You won!');
     expect(el.textContent).toContain('Checkmate');
-    expect(mascot().mood()).toBe('happy');
     expect(el.querySelectorAll('chess-confetti .piece').length).toBeGreaterThan(0);
     expect(TestBed.inject(StatsService).stats()['computer-easy'].wins).toBe(1);
     expect(button('undo').disabled).toBe(true);
@@ -447,7 +439,6 @@ describe('ComputerPage', () => {
     expect(el.querySelector('kin-alert')?.textContent).toContain(
       "Couldn't load the computer player",
     );
-    expect(mascot().mood()).toBe('idle');
     expect(button('retry')).not.toBeNull();
 
     await click('retry');

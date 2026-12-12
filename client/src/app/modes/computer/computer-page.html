@@ -36,7 +36,6 @@
       badgeColor="primary"
       [isTurn]="!result() && turn() === computer"
     >
-      <chess-mascot avatar [mood]="mood()" />
     </chess-player-card>
 
     <div class="board-card">
@@ -169,5 +168,10 @@
   </aside>
 </div>
 
-<chess-result-toast [result]="result()" [perspective]="human" (cleared)="onResultCleared()" />
+<chess-result-toast
+  [result]="result()"
+  [perspective]="human"
+  countdownLabel="Next game in"
+  (cleared)="onResultCleared()"
+/>
 <chess-confetti [fire]="confetti()" />

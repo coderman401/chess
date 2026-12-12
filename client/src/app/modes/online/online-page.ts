@@ -22,7 +22,6 @@ import { moveSound } from '../../chess/game-rules';
 import { LocalGame } from '../../chess/local-game';
 import { Color, MoveInput, TimeControl } from '../../chess/types';
 import { ConfettiComponent } from '../../shared/confetti';
-import { MascotComponent, MascotMood } from '../../shared/mascot';
 import { MoveListComponent } from '../../shared/move-list';
 import { LOW_TIME_MS, PlayerCardComponent } from '../../shared/player-card';
 import { describeResult, ResultToastComponent } from '../../shared/result-toast';
@@ -100,7 +99,6 @@ type View = 'lobby' | 'restoring' | 'invite' | 'game';
   imports: [
     BoardComponent,
     PlayerCardComponent,
-    MascotComponent,
     MoveListComponent,
     ResultToastComponent,
     ConfettiComponent,
@@ -271,11 +269,6 @@ export class OnlinePage {
     const m = this.room()?.timeControlMinutes ?? null;
     const time = m === null ? 'Free time' : `${m} min each`;
     return `Game ${this.room()?.gameNumber ?? 1} · ${time}`;
-  });
-  protected readonly mood = computed<MascotMood>(() => {
-    const r = this.result();
-    if (r) return r.winner === null ? 'idle' : r.winner === this.me() ? 'happy' : 'sad';
-    return this.turn() === this.me() ? 'idle' : 'think';
   });
   protected readonly finished = computed(() => this.status() === 'finished');
 
