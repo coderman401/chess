@@ -5,6 +5,7 @@ import { ButtonComponent } from '@thehoperitual/ui/button';
 import { ButtonToggleComponent, ButtonToggleGroupComponent } from '@thehoperitual/ui/button-toggle';
 import { IconComponent } from '@thehoperitual/ui/icon';
 import { filter } from 'rxjs';
+import { DeviceService } from './shared/device';
 import { SoundService } from './shared/sound.service';
 
 type Theme = 'light' | 'dark';
@@ -34,14 +35,23 @@ function readStoredTheme(): Theme {
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, ButtonComponent, ButtonToggleGroupComponent, ButtonToggleComponent, IconComponent],
+  imports: [
+    RouterOutlet,
+    ButtonComponent,
+    ButtonToggleGroupComponent,
+    ButtonToggleComponent,
+    IconComponent,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
 export class App {
   private readonly router = inject(Router);
 
-  protected readonly modes = MODES;
+  /** Pass & play is only offered on phones and tablets. */
+  protected readonly modes = inject(DeviceService).isMobileOrTablet
+    ? MODES
+    : MODES.filter((m) => m.path !== 'pass-and-play');
   protected readonly mode = signal<string>(this.modeFromUrl(this.router.url));
   protected readonly theme = signal<Theme>(readStoredTheme());
   private readonly sound = inject(SoundService);
@@ -85,6 +95,6 @@ export class App {
 
   private modeFromUrl(url: string): string {
     const seg = url.split(/[?#]/)[0].split('/').filter(Boolean)[0];
-    return MODES.some((m) => m.path === seg) ? seg : 'computer';
+    return this.modes.some((m) => m.path === seg) ? seg : 'computer';
   }
 }
