@@ -1,4 +1,4 @@
-// Board: frame > grid of 8 rows × 8 squares. Each occupied square holds a .unit (shadow + art);
+// Board: a grid of 8 rows × 8 squares. Each occupied square holds a .unit (shadow + art);
 // the unit is what slides/drags, the art alone rotates. Sizes use container units of the host.
 :host {
   display: block;
@@ -11,12 +11,6 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
-}
-
-.frame {
-  padding: 1.6cqi;
-  background: var(--board-frame);
-  border-radius: 2.4cqi;
 }
 
 .grid {

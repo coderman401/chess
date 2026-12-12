@@ -1,93 +1,86 @@
-<div class="frame">
-  <div
-    #grid
-    class="grid"
-    role="grid"
-    aria-label="Chess board"
-    [class.dragging]="drag() !== null"
-    (pointerdown)="onPointerDown($event)"
-    (pointermove)="onPointerMove($event)"
-    (pointerup)="onPointerUp($event)"
-    (pointercancel)="onPointerCancel($event)"
-    (lostpointercapture)="onPointerCancel($event)"
-    (click)="onClick($event)"
-    (keydown)="onKeydown($event)"
-  >
-    @for (g of ghosts(); track g.id) {
-      <div
-        class="ghost"
-        aria-hidden="true"
-        [style]="ghostStyle(g)"
-        (animationend)="dropGhost(g.id)"
-      >
-        <span class="shadow" [class.top]="isRotated(g.piece)"></span>
-        <span class="art" [class.rotated]="isRotated(g.piece)" [innerHTML]="svg[g.piece]"></span>
-      </div>
-    }
-    @for (row of rows(); track $index) {
-      <div class="row" role="row">
-        @for (c of row; track c.square) {
-          <div
-            class="sq"
-            role="gridcell"
-            [attr.data-square]="c.square"
-            [attr.aria-label]="c.label"
-            [attr.aria-selected]="c.square === selected()"
-            [attr.tabindex]="tabIndex(c.square)"
-            [class.light]="c.light"
-            [class.selected]="c.square === selected()"
-            [class.target]="targets().has(c.square)"
-            [class.capture]="targets().has(c.square) && c.piece !== null"
-            [class.check]="c.square === checkSquare()"
-            [class.over]="c.square === drag()?.over && targets().has(c.square)"
-            [class.movable]="isMovable(c.piece)"
-            (focus)="focused.set(c.square)"
-          >
-            @if (c.rank) {
-              <span class="coord rank" aria-hidden="true">{{ c.rank }}</span>
-            }
-            @if (c.file) {
-              <span class="coord file" aria-hidden="true">{{ c.file }}</span>
-            }
-            @if (c.piece; as p) {
-              <div
-                class="unit"
-                [attr.data-unit]="c.square"
-                [class.dragging]="drag()?.from === c.square"
-                [style.transform]="dragTransform(c.square)"
-              >
-                <span class="shadow" [class.top]="isRotated(p)"></span>
-                <span
-                  class="piece art"
-                  [attr.data-piece]="p"
-                  [class.rotated]="isRotated(p)"
-                  [innerHTML]="svg[p]"
-                ></span>
-              </div>
-            }
-          </div>
-        }
-      </div>
-    }
-    @if (promotion(); as p) {
-      <div
-        class="backdrop"
-        aria-hidden="true"
-        (pointerdown)="$event.stopPropagation()"
-        (click)="$event.stopPropagation(); cancelPromotion()"
-      ></div>
-      <chess-promotion-picker
-        [color]="p.color"
-        [rotated]="rotateTop() && p.color !== orientation()"
-        [reverse]="pickerPos()!.reverse"
-        [style.left]="pickerPos()!.left"
-        [style.top]="pickerPos()!.top"
-        (pointerdown)="$event.stopPropagation()"
-        (click)="$event.stopPropagation()"
-        (keydown)="$event.stopPropagation()"
-        (pick)="onPromotion($event)"
-        (cancel)="cancelPromotion()"
-      />
-    }
-  </div>
+<div
+  #grid
+  class="grid"
+  role="grid"
+  aria-label="Chess board"
+  [class.dragging]="drag() !== null"
+  (pointerdown)="onPointerDown($event)"
+  (pointermove)="onPointerMove($event)"
+  (pointerup)="onPointerUp($event)"
+  (pointercancel)="onPointerCancel($event)"
+  (lostpointercapture)="onPointerCancel($event)"
+  (click)="onClick($event)"
+  (keydown)="onKeydown($event)"
+>
+  @for (g of ghosts(); track g.id) {
+    <div class="ghost" aria-hidden="true" [style]="ghostStyle(g)" (animationend)="dropGhost(g.id)">
+      <span class="shadow" [class.top]="isRotated(g.piece)"></span>
+      <span class="art" [class.rotated]="isRotated(g.piece)" [innerHTML]="svg[g.piece]"></span>
+    </div>
+  }
+  @for (row of rows(); track $index) {
+    <div class="row" role="row">
+      @for (c of row; track c.square) {
+        <div
+          class="sq"
+          role="gridcell"
+          [attr.data-square]="c.square"
+          [attr.aria-label]="c.label"
+          [attr.aria-selected]="c.square === selected()"
+          [attr.tabindex]="tabIndex(c.square)"
+          [class.light]="c.light"
+          [class.selected]="c.square === selected()"
+          [class.target]="targets().has(c.square)"
+          [class.capture]="targets().has(c.square) && c.piece !== null"
+          [class.check]="c.square === checkSquare()"
+          [class.over]="c.square === drag()?.over && targets().has(c.square)"
+          [class.movable]="isMovable(c.piece)"
+          (focus)="focused.set(c.square)"
+        >
+          @if (c.rank) {
+            <span class="coord rank" aria-hidden="true">{{ c.rank }}</span>
+          }
+          @if (c.file) {
+            <span class="coord file" aria-hidden="true">{{ c.file }}</span>
+          }
+          @if (c.piece; as p) {
+            <div
+              class="unit"
+              [attr.data-unit]="c.square"
+              [class.dragging]="drag()?.from === c.square"
+              [style.transform]="dragTransform(c.square)"
+            >
+              <span class="shadow" [class.top]="isRotated(p)"></span>
+              <span
+                class="piece art"
+                [attr.data-piece]="p"
+                [class.rotated]="isRotated(p)"
+                [innerHTML]="svg[p]"
+              ></span>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+  @if (promotion(); as p) {
+    <div
+      class="backdrop"
+      aria-hidden="true"
+      (pointerdown)="$event.stopPropagation()"
+      (click)="$event.stopPropagation(); cancelPromotion()"
+    ></div>
+    <chess-promotion-picker
+      [color]="p.color"
+      [rotated]="rotateTop() && p.color !== orientation()"
+      [reverse]="pickerPos()!.reverse"
+      [style.left]="pickerPos()!.left"
+      [style.top]="pickerPos()!.top"
+      (pointerdown)="$event.stopPropagation()"
+      (click)="$event.stopPropagation()"
+      (keydown)="$event.stopPropagation()"
+      (pick)="onPromotion($event)"
+      (cancel)="cancelPromotion()"
+    />
+  }
 </div>

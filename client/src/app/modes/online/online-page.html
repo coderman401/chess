@@ -71,7 +71,7 @@
           [isTurn]="o.isTurn"
         />
 
-        <div class="board-card">
+        <kin-card variant="elevated" class="board-card">
           <chess-board
             [fen]="fen()"
             [orientation]="orientation()"
@@ -81,7 +81,7 @@
             [checkSquare]="checkSquare()"
             (move)="onMove($event)"
           />
-        </div>
+        </kin-card>
 
         @let y = players().you;
         <chess-player-card

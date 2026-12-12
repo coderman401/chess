@@ -38,7 +38,7 @@
     >
     </chess-player-card>
 
-    <div class="board-card">
+    <kin-card variant="elevated" class="board-card">
       <chess-board
         [fen]="fen()"
         [orientation]="orientation()"
@@ -48,7 +48,7 @@
         [checkSquare]="checkSquare()"
         (move)="onHumanMove($event)"
       />
-    </div>
+    </kin-card>
 
     <chess-player-card
       class="human"
