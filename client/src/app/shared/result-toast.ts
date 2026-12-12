@@ -1,5 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { ButtonComponent } from '@thehoperitual/ui/button';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { IconComponent } from '@thehoperitual/ui/icon';
 import { Color, GameResult, ResultReason } from '../chess/types';
 
@@ -79,20 +87,24 @@ const TONE_ICON: Record<ResultTone, string> = {
   draw: 'drag_handle',
 };
 
+/** How long the end-of-game toast stays up before it clears itself. */
+export const RESULT_TOAST_MS = 3000;
+
 /**
- * End-of-game toast (XO style): a small sticker at the bottom centre, toned win / lose / draw,
- * with the next action (New game / Rematch). The board stays visible behind it.
+ * End-of-game toast (XO style): a small sticker at the bottom centre, toned win / lose / draw.
+ * It has no action: it clears itself after 3 seconds and then emits `cleared`, and the page
+ * decides what comes next (a new game, or a prompt for one). The board stays visible behind it.
  */
 @Component({
   selector: 'chess-result-toast',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, IconComponent],
+  imports: [IconComponent],
   template: `
     @if (copy(); as c) {
       <div
         [class]="'toast toast--' + c.tone"
-        role="alertdialog"
-        aria-live="assertive"
+        role="status"
+        aria-live="polite"
         [attr.aria-label]="c.title + '. ' + c.text"
       >
         <span class="badge" aria-hidden="true">
@@ -102,19 +114,6 @@ const TONE_ICON: Record<ResultTone, string> = {
           <p class="title display">{{ c.title }}</p>
           <p class="text">{{ c.text }}</p>
         </div>
-        @if (note(); as n) {
-          <span class="note" role="status">{{ n }}</span>
-        } @else if (actionLabel()) {
-          <button
-            kinButton
-            type="button"
-            size="sm"
-            [color]="c.tone === 'lose' ? 'neutral' : c.tone === 'win' ? 'secondary' : 'primary'"
-            (click)="action.emit()"
-          >
-            {{ actionLabel() }}
-          </button>
-        }
       </div>
     }
   `,
@@ -138,12 +137,12 @@ const TONE_ICON: Record<ResultTone, string> = {
       display: flex;
       align-items: center;
       gap: 12px;
-      padding: 10px 12px 10px 14px;
+      padding: 10px 14px;
       border: var(--edge, 2px) solid var(--tone-edge);
       border-bottom-width: var(--lip, 4px);
       border-radius: var(--r-md, 16px);
       background: var(--tone);
-      animation: toast-in 0.35s var(--ease-pop) 0.3s both;
+      animation: toast-in 0.35s var(--ease-pop) both;
     }
     .toast--win {
       --tone: var(--kin-color-secondary-subtle);
@@ -189,17 +188,6 @@ const TONE_ICON: Record<ResultTone, string> = {
       font-weight: 700;
       opacity: 0.9;
     }
-    button {
-      flex: none;
-    }
-    .note {
-      flex: none;
-      max-width: 40%;
-      color: var(--tone-ink);
-      font-size: 13px;
-      font-weight: 800;
-      text-align: end;
-    }
     @keyframes toast-in {
       from {
         opacity: 0;
@@ -217,15 +205,34 @@ export class ResultToastComponent {
   readonly result = input<GameResult | null>(null);
   /** The viewer's colour; null = neutral (Pass & play). */
   readonly perspective = input<Color | null>(null);
-  readonly actionLabel = input('');
-  /** Shown instead of the action while set (e.g. "Waiting for your friend…" after Rematch). */
-  readonly note = input<string | null>(null);
-  readonly action = output<void>();
+  /** Fires once, when the toast has shown for 3 seconds and cleared itself. */
+  readonly cleared = output<void>();
+
+  /** The current result's toast has timed out. */
+  private readonly timedOut = signal(false);
+  /** Identifies a result by value, so a fresh object for the same result doesn't restart it. */
+  private readonly resultKey = computed(() => {
+    const r = this.result();
+    return r ? `${r.winner}:${r.reason}` : null;
+  });
 
   protected readonly copy = computed(() => {
     const r = this.result();
-    return r ? describeResult(r, this.perspective()) : null;
+    return r && !this.timedOut() ? describeResult(r, this.perspective()) : null;
   });
+
+  constructor() {
+    effect((onCleanup) => {
+      const key = this.resultKey();
+      untracked(() => this.timedOut.set(false));
+      if (key === null) return;
+      const timer = setTimeout(() => {
+        this.timedOut.set(true);
+        this.cleared.emit();
+      }, RESULT_TOAST_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
 
   protected icon(tone: ResultTone): string {
     return TONE_ICON[tone];

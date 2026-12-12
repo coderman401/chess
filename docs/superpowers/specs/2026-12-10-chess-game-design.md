@@ -156,7 +156,15 @@ Online:
 End of game shows a toast (XO style: win / lose / draw tone, title + reason such as
 "Checkmate", "Stalemate", "Out of time", "Resigned", "Draw agreed", "Abandoned",
 "Threefold repetition", "50-move rule", "Insufficient material"), with confetti on a win,
-and the board stays visible. The toast offers the next action (New game / Rematch).
+and the board stays visible. The toast has no action: it clears itself after 3 seconds, and
+then what happens depends on the mode:
+
+- **Computer**: a new game starts by itself (same difficulty and time).
+- **Pass & play**: a popup asks whether to play a new game (yes → the setup card; "Not now"
+  keeps the finished board, and the New game button stays available).
+- **Online**: a popup asks for a rematch (or a new room once the friend has left). Declining
+  leaves a Rematch button in the side panel, which also shows "Waiting for your friend…" after
+  you ask. The popup closes by itself if the game restarts or the room closes meanwhile.
 
 ### Stats
 

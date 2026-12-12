@@ -350,7 +350,9 @@ describe('ComputerPage', () => {
     expect(TestBed.inject(StatsService).stats()['computer-easy'].losses).toBe(1);
   });
 
-  it('a checkmate win plays the win sound, records it, and the toast starts a new game', async () => {
+  it('a checkmate win plays the win sound, records it, and starts a new game once the toast clears', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    timeoutsFaked = true;
     await create();
     await humanMove('e2', 'e4');
     await engineReply({ from: 'e7', to: 'e5' });
@@ -370,13 +372,35 @@ describe('ComputerPage', () => {
     expect(TestBed.inject(StatsService).stats()['computer-easy'].wins).toBe(1);
     expect(button('undo').disabled).toBe(true);
 
-    const toastButton = el.querySelector<HTMLButtonElement>('chess-result-toast button')!;
-    expect(toastButton.textContent).toContain('New game');
-    toastButton.click();
+    // The toast has no action: it just clears after 3 s ...
+    expect(el.querySelector('chess-result-toast button')).toBeNull();
+    await vi.advanceTimersByTimeAsync(2_900);
+    await settle();
+    expect(el.querySelector('chess-result-toast .toast')).not.toBeNull();
+    expect(board().fen()).not.toBe(START);
+    // ... and a new game starts by itself, with no confirm and the same level.
+    await vi.advanceTimersByTimeAsync(200);
     await settle();
     expect(openConfirm).not.toHaveBeenCalled();
     expect(board().fen()).toBe(START);
     expect(el.querySelector('chess-result-toast .toast')).toBeNull();
+    expect(board().interactive()).toEqual(['w']);
+  });
+
+  it('does not start a second new game if you started one before the toast cleared', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    timeoutsFaked = true;
+    await create();
+    await humanMove('e2', 'e4');
+    await engineReply({ from: 'e7', to: 'e5' });
+    await click('resign');
+    expect(el.querySelector('chess-result-toast .toast')).not.toBeNull();
+    await click('new-game');
+    expect(board().fen()).toBe(START);
+    await humanMove('d2', 'd4');
+    await vi.advanceTimersByTimeAsync(5_000);
+    await settle();
+    expect(board().fen()).not.toBe(START); // the new game was not wiped by the old toast's timer
   });
 
   it('engine error shows an alert whose Retry re-requests the move', async () => {

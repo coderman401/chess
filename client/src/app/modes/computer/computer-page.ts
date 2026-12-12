@@ -303,6 +303,11 @@ export class ComputerPage {
     this.startNewGame(this.difficulty(), this.minutes());
   }
 
+  /** The result toast has cleared: straight into the next game (same level and time). */
+  protected onResultCleared(): void {
+    if (this.result()) this.startNewGame(this.difficulty(), this.minutes());
+  }
+
   protected async resign(): Promise<void> {
     if (!this.inProgress() || !(await this.ask('resign')) || !this.inProgress()) return;
     this.endGame({ winner: this.computer, reason: 'resigned' });

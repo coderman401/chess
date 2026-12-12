@@ -236,6 +236,22 @@ export class PassPlayPage {
     }
   }
 
+  /** The result toast has cleared: offer a new game (the board stays as it is if declined). */
+  protected async onResultCleared(): Promise<void> {
+    const result = this.result();
+    if (!result) return;
+    const ref = this.confirmDialog.openConfirm({
+      title: 'Play a new game?',
+      message: `${describeResult(result, null).title}. Pick a time control and play again.`,
+      icon: 'restart_alt',
+      iconColor: 'primary',
+      confirmButtonConfig: { text: 'New game', color: 'primary' },
+      cancelButtonConfig: { text: 'Not now' },
+    });
+    const yes = (await firstValueFrom(ref.afterClosed(), { defaultValue: false })) === true;
+    if (yes && this.result() === result) await this.newGame();
+  }
+
   /** The side to move resigns. */
   protected async resign(): Promise<void> {
     if (!this.inProgress()) return;
