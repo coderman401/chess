@@ -1,5 +1,14 @@
 {
   "projects": {
-    "default": "chess-kishan"
+    "default": "coderman401-angular-demos"
+  },
+  "targets": {
+    "coderman401-angular-demos": {
+      "hosting": {
+        "coderman401-chess": [
+          "coderman401-chess"
+        ]
+      }
+    }
   }
 }
