@@ -3,6 +3,10 @@
 Date: 2026-12-10
 Status: ready for approval
 
+> **Update:** the Socket.IO server (`server/` below) has since moved to its own repo, `chess-socket`,
+> deployed at https://chess-socket.vercel.app. This repo is now the client only; the server
+> sections here are kept as history.
+
 ## Intent
 
 A chess game Kishan will put in his portfolio and actually play with friends.

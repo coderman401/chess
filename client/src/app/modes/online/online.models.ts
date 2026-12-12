@@ -1,6 +1,6 @@
 import { Color, GameResult } from '../../chess/types';
 
-/** Mirrors `publicState` in server/src/game.js exactly. */
+/** Mirrors `publicState` in the chess-socket server's src/game.js exactly. */
 export interface PublicPlayer {
   name: string;
   connected: boolean;
