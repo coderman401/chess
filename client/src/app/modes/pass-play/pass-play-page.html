@@ -2,7 +2,6 @@
   <section class="setup" aria-label="New pass and play game">
     <kin-card variant="elevated" class="panel setup-card">
       <div class="setup-head">
-        <chess-mascot mood="idle" />
         <div>
           <h2 class="display setup-title">Pass &amp; play</h2>
           <p class="setup-text">
@@ -84,7 +83,6 @@
     <aside class="side" aria-label="Game controls">
       <kin-card variant="elevated" class="panel status-card">
         <div class="status-row">
-          <chess-mascot [mood]="mood()" />
           <div class="status-copy">
             <p class="status display" data-testid="status" aria-live="polite">{{ status() }}</p>
             <p class="note"><kin-icon>timer</kin-icon> {{ timeLabel() }}</p>
@@ -159,6 +157,11 @@
     </aside>
   </div>
 
-  <chess-result-toast [result]="result()" [perspective]="null" (cleared)="onResultCleared()" />
+  <chess-result-toast
+    [result]="result()"
+    [perspective]="null"
+    countdownLabel="Next game in"
+    (cleared)="onResultCleared()"
+  />
 }
 <chess-confetti [fire]="confetti()" />

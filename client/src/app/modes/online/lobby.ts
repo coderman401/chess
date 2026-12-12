@@ -13,7 +13,6 @@ import { IconComponent } from '@thehoperitual/ui/icon';
 import { FormFieldComponent, InputComponent } from '@thehoperitual/ui/input';
 import { TimeControl } from '../../chess/types';
 import { TIME_OPTIONS_TWO_PLAYER } from '../../engine/difficulty';
-import { MascotComponent } from '../../shared/mascot';
 import { TimeControlPickerComponent } from '../../shared/time-control-picker';
 
 export const NAME_KEY = 'chess.name';
@@ -59,12 +58,10 @@ const cleanCode = (v: string) =>
     IconComponent,
     FormFieldComponent,
     InputComponent,
-    MascotComponent,
     TimeControlPickerComponent,
   ],
   template: `
     <header class="head">
-      <chess-mascot mood="idle" />
       <div>
         <h2 class="display title">Play a friend online</h2>
         <p class="text">
@@ -158,12 +155,6 @@ const cleanCode = (v: string) =>
       align-items: center;
       gap: 14px;
       width: min(100%, 760px);
-
-      chess-mascot {
-        flex: none;
-        width: 72px;
-        height: 72px;
-      }
     }
     .title {
       margin: 0;

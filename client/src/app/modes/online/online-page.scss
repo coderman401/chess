@@ -52,12 +52,6 @@ chess-player-card:not(.top) {
   display: flex;
   align-items: center;
   gap: 12px;
-
-  chess-mascot {
-    flex: none;
-    width: 52px;
-    height: 52px;
-  }
 }
 
 .status-copy {

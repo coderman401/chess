@@ -179,6 +179,21 @@ describe('ResultToastComponent', () => {
     expect(cleared).toBe(1);
   });
 
+  it('counts down 3, 2, 1 next to the label, with a progress bar', async () => {
+    const fixture = await render({ reason: 'checkmate', winner: 'w' }, 'w');
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.countdown')).toBeNull(); // only with a label
+    fixture.componentRef.setInput('countdownLabel', 'Next game in');
+    await advance(fixture, 0);
+    const text = () => el.querySelector('.countdown')?.textContent?.trim();
+    expect(text()).toBe('Next game in 3');
+    expect(el.querySelector('.bar .fill')).not.toBeNull();
+    await advance(fixture, 1_000);
+    expect(text()).toBe('Next game in 2');
+    await advance(fixture, 1_000);
+    expect(text()).toBe('Next game in 1');
+  });
+
   it('does not restart for a new object holding the same result', async () => {
     const fixture = await render({ reason: 'checkmate', winner: 'w' }, 'w');
     let cleared = 0;

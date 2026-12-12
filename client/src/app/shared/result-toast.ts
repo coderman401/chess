@@ -114,6 +114,10 @@ export const RESULT_TOAST_MS = 3000;
           <p class="title display">{{ c.title }}</p>
           <p class="text">{{ c.text }}</p>
         </div>
+        @if (countdownLabel()) {
+          <span class="countdown" aria-hidden="true">{{ countdownLabel() }} {{ seconds() }}</span>
+        }
+        <span class="bar" aria-hidden="true"><span class="fill"></span></span>
       </div>
     }
   `,
@@ -135,9 +139,10 @@ export const RESULT_TOAST_MS = 3000;
       width: min(440px, calc(100vw - 32px));
       margin-inline: auto;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
-      padding: 10px 14px;
+      gap: 10px 12px;
+      padding: 12px 14px;
       border: var(--edge, 2px) solid var(--tone-edge);
       border-bottom-width: var(--lip, 4px);
       border-radius: var(--r-md, 16px);
@@ -188,6 +193,33 @@ export const RESULT_TOAST_MS = 3000;
       font-weight: 700;
       opacity: 0.9;
     }
+    .countdown {
+      flex: none;
+      color: var(--tone-ink);
+      font-size: 14px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .bar {
+      flex: 0 0 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--tone-badge) 25%, transparent);
+      overflow: hidden;
+    }
+    .fill {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--tone-badge);
+      transform-origin: left;
+      animation: toast-drain 3s linear forwards;
+    }
+    @keyframes toast-drain {
+      to {
+        transform: scaleX(0);
+      }
+    }
     @keyframes toast-in {
       from {
         opacity: 0;
@@ -205,11 +237,15 @@ export class ResultToastComponent {
   readonly result = input<GameResult | null>(null);
   /** The viewer's colour; null = neutral (Pass & play). */
   readonly perspective = input<Color | null>(null);
+  /** What comes next, shown with a countdown ("Next game in 3"); empty hides the countdown. */
+  readonly countdownLabel = input('');
   /** Fires once, when the toast has shown for 3 seconds and cleared itself. */
   readonly cleared = output<void>();
 
   /** The current result's toast has timed out. */
   private readonly timedOut = signal(false);
+  /** Whole seconds left, for the countdown. */
+  protected readonly seconds = signal(RESULT_TOAST_MS / 1000);
   /** Identifies a result by value, so a fresh object for the same result doesn't restart it. */
   private readonly resultKey = computed(() => {
     const r = this.result();
@@ -224,13 +260,23 @@ export class ResultToastComponent {
   constructor() {
     effect((onCleanup) => {
       const key = this.resultKey();
-      untracked(() => this.timedOut.set(false));
+      untracked(() => {
+        this.timedOut.set(false);
+        this.seconds.set(RESULT_TOAST_MS / 1000);
+      });
       if (key === null) return;
-      const timer = setTimeout(() => {
-        this.timedOut.set(true);
-        this.cleared.emit();
-      }, RESULT_TOAST_MS);
-      onCleanup(() => clearTimeout(timer));
+      const total = RESULT_TOAST_MS / 1000;
+      const timers: ReturnType<typeof setTimeout>[] = [];
+      for (let n = 1; n < total; n++) {
+        timers.push(setTimeout(() => this.seconds.set(total - n), n * 1000));
+      }
+      timers.push(
+        setTimeout(() => {
+          this.timedOut.set(true);
+          this.cleared.emit();
+        }, RESULT_TOAST_MS),
+      );
+      onCleanup(() => timers.forEach(clearTimeout));
     });
   }
 
