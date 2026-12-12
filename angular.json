@@ -6,7 +6,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "client": {
+    "chess": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -79,10 +79,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "client:build:production"
+              "buildTarget": "chess:build:production"
             },
             "development": {
-              "buildTarget": "client:build:development"
+              "buildTarget": "chess:build:development"
             }
           },
           "defaultConfiguration": "development"
