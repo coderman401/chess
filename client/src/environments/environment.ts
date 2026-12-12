@@ -1,5 +1,5 @@
 export const environment = {
   production: true,
-  // TODO: replace with the deployed Vercel project URL once the server is live.
-  socketUrl: 'https://<vercel-project>.vercel.app',
+  // The Socket.IO server lives in its own repo (chess-socket), deployed on Vercel.
+  socketUrl: 'https://chess-socket.vercel.app',
 };

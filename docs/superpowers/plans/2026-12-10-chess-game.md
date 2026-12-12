@@ -1,5 +1,9 @@
 # Chess Game Implementation Plan
 
+> **Update:** the Socket.IO server (`server/` below) has since moved to its own repo, `chess-socket`,
+> deployed at https://chess-socket.vercel.app. This repo is now the client only; the server
+> sections here are kept as history.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A chess game with Computer (Easy/Hard/Expert), Pass & play and Online modes: an Angular 21 client on Firebase Hosting and a Node Socket.IO server on Vercel.
