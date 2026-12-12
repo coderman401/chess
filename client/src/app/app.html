@@ -28,7 +28,7 @@
       [attr.aria-pressed]="soundOn()"
       (click)="toggleSound()"
     >
-      <kin-icon>{{ soundOn() ? 'volume_up' : 'volume_off' }}</kin-icon>
+      <kin-icon btn-icon-left>{{ soundOn() ? 'volume_up' : 'volume_off' }}</kin-icon>
     </button>
     <button
       kinButton
@@ -40,7 +40,7 @@
       [attr.aria-label]="theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
       (click)="toggleTheme()"
     >
-      <kin-icon>{{ theme() === 'dark' ? 'light_mode' : 'dark_mode' }}</kin-icon>
+      <kin-icon btn-icon-left>{{ theme() === 'dark' ? 'light_mode' : 'dark_mode' }}</kin-icon>
     </button>
   </div>
 </header>

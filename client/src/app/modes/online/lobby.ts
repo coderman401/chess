@@ -101,7 +101,7 @@ const cleanCode = (v: string) =>
               data-testid="create"
               [disabled]="busy() || !validName()"
             >
-              <kin-icon>play_arrow</kin-icon> Create room
+              <kin-icon btn-icon-left>play_arrow</kin-icon> Create room
             </button>
           </form>
         </kin-card>
@@ -123,7 +123,7 @@ const cleanCode = (v: string) =>
             data-testid="join"
             [disabled]="busy() || !validName() || !validCode()"
           >
-            <kin-icon>login</kin-icon> Join game
+            <kin-icon btn-icon-left>login</kin-icon> Join game
           </button>
         </form>
       </kin-card>

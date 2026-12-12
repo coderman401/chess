@@ -39,7 +39,7 @@ import { TimeControl } from '../../chess/types';
         <div class="buttons">
           @if (canShare) {
             <button kinButton type="button" color="primary" data-testid="share" (click)="share()">
-              <kin-icon>share</kin-icon> Share invite
+              <kin-icon btn-icon-left>share</kin-icon> Share invite
             </button>
           }
           <button
@@ -50,7 +50,7 @@ import { TimeControl } from '../../chess/types';
             data-testid="copy-link"
             (click)="copy(link(), 'Invite link copied')"
           >
-            <kin-icon>link</kin-icon> Copy invite link
+            <kin-icon btn-icon-left>link</kin-icon> Copy invite link
           </button>
           <button
             kinButton
@@ -60,7 +60,7 @@ import { TimeControl } from '../../chess/types';
             data-testid="copy-code"
             (click)="copy(code(), 'Room code copied')"
           >
-            <kin-icon>content_copy</kin-icon> Copy code
+            <kin-icon btn-icon-left>content_copy</kin-icon> Copy code
           </button>
         </div>
 

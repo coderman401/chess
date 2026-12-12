@@ -214,7 +214,8 @@
             [disabled]="!connected() || !playing() || room()!.drawOffer !== null"
             (click)="offerDraw()"
           >
-            <kin-icon>handshake</kin-icon> {{ drawOffered() ? 'Draw offered' : 'Offer draw' }}
+            <kin-icon btn-icon-left>handshake</kin-icon>
+            {{ drawOffered() ? 'Draw offered' : 'Offer draw' }}
           </button>
           <button
             kinButton
@@ -226,7 +227,7 @@
             [disabled]="!connected() || !playing()"
             (click)="resign()"
           >
-            <kin-icon>flag</kin-icon> Resign
+            <kin-icon btn-icon-left>flag</kin-icon> Resign
           </button>
           <button
             kinButton
@@ -238,7 +239,7 @@
             [attr.aria-pressed]="flipped()"
             (click)="flip()"
           >
-            <kin-icon>swap_vert</kin-icon> Flip board
+            <kin-icon btn-icon-left>swap_vert</kin-icon> Flip board
           </button>
           <button
             kinButton
@@ -250,7 +251,7 @@
             [disabled]="!connected()"
             (click)="leaveRoom()"
           >
-            <kin-icon>logout</kin-icon> Leave room
+            <kin-icon btn-icon-left>logout</kin-icon> Leave room
           </button>
         </div>
       </aside>
