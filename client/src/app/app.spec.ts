@@ -2,6 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
+import { DeviceService } from './shared/device';
+
+/** Runs the app as if on a phone / tablet (true) or a desktop (false). */
+function onDevice(isMobileOrTablet: boolean) {
+  TestBed.overrideProvider(DeviceService, { useValue: { isMobileOrTablet } });
+}
 
 describe('App shell', () => {
   beforeEach(async () => {
@@ -22,6 +28,7 @@ describe('App shell', () => {
   });
 
   it('routes the other two modes', async () => {
+    onDevice(true);
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/pass-and-play');
     expect(router.url).toBe('/pass-and-play');
@@ -29,7 +36,38 @@ describe('App shell', () => {
     expect(router.url).toBe('/online?room=ABCD');
   });
 
-  it('shows the title and the three mode switches', async () => {
+  it('on a desktop, hides Pass & play and sends its URL to Computer', async () => {
+    onDevice(false);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/pass-and-play');
+    expect(router.url).toBe('/computer');
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const text =
+      (fixture.nativeElement as HTMLElement).querySelector('kin-button-toggle-group')
+        ?.textContent ?? '';
+    expect(text).toContain('Computer');
+    expect(text).toContain('Online');
+    expect(text).not.toContain('Pass & play');
+    await router.navigateByUrl('/online');
+    expect(router.url).toBe('/online');
+  });
+
+  it('has a footer crediting the author, linking to their site', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const footer = (fixture.nativeElement as HTMLElement).querySelector('footer')!;
+    expect(footer.textContent).toContain('Made by');
+    expect(footer.textContent).toContain('Realtime play powered by Socket.IO');
+    const link = footer.querySelector<HTMLAnchorElement>('a')!;
+    expect(link.textContent?.trim()).toBe('Coderman401');
+    expect(link.href).toBe('https://kishanpanchal.in/');
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toContain('noopener');
+  });
+
+  it('shows the title and the three mode switches on a phone or tablet', async () => {
+    onDevice(true);
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
@@ -41,7 +79,11 @@ describe('App shell', () => {
   });
 
   afterEach(() => {
-    try { localStorage.clear(); } catch { /* ignore */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* ignore */
+    }
     document.documentElement.setAttribute('data-theme', 'light');
   });
 
@@ -49,7 +91,9 @@ describe('App shell', () => {
     localStorage.clear();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const btn = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="sound-toggle"]')!;
+    const btn = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '[data-testid="sound-toggle"]',
+    )!;
     expect(btn.getAttribute('aria-label')).toBe('Sound');
     expect(btn.getAttribute('aria-pressed')).toBe('true');
     btn.click();
@@ -64,7 +108,9 @@ describe('App shell', () => {
     document.documentElement.setAttribute('data-theme', 'light');
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const btn = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="theme-toggle"]')!;
+    const btn = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '[data-testid="theme-toggle"]',
+    )!;
     btn.click();
     await fixture.whenStable();
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');

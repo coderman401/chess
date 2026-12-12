@@ -38,7 +38,7 @@
     >
     </chess-player-card>
 
-    <div class="board-card">
+    <kin-card variant="elevated" class="board-card">
       <chess-board
         [fen]="fen()"
         [orientation]="orientation()"
@@ -48,7 +48,7 @@
         [checkSquare]="checkSquare()"
         (move)="onHumanMove($event)"
       />
-    </div>
+    </kin-card>
 
     <chess-player-card
       class="human"
@@ -115,7 +115,7 @@
         data-testid="new-game"
         (click)="newGame()"
       >
-        <kin-icon>restart_alt</kin-icon> New game
+        <kin-icon btn-icon-left>restart_alt</kin-icon> New game
       </button>
       <button
         kinButton
@@ -127,7 +127,7 @@
         [disabled]="!canUndo()"
         (click)="undo()"
       >
-        <kin-icon>undo</kin-icon> Undo
+        <kin-icon btn-icon-left>undo</kin-icon> Undo
       </button>
       <button
         kinButton
@@ -139,7 +139,7 @@
         [disabled]="!inProgress()"
         (click)="resign()"
       >
-        <kin-icon>flag</kin-icon> Resign
+        <kin-icon btn-icon-left>flag</kin-icon> Resign
       </button>
       <button
         kinButton
@@ -151,7 +151,7 @@
         [attr.aria-pressed]="orientation() !== human"
         (click)="flip()"
       >
-        <kin-icon>swap_vert</kin-icon> Flip board
+        <kin-icon btn-icon-left>swap_vert</kin-icon> Flip board
       </button>
       <button
         kinButton
@@ -162,7 +162,7 @@
         data-testid="stats"
         (click)="openStats()"
       >
-        <kin-icon>bar_chart</kin-icon> Stats
+        <kin-icon btn-icon-left>bar_chart</kin-icon> Stats
       </button>
     </div>
   </aside>

@@ -42,6 +42,30 @@ main {
   padding-block: 12px 24px;
 }
 
+.shell-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  padding: 16px clamp(16px, 4vw, 40px) 24px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+
+  a {
+    color: var(--p-text);
+    text-decoration: none;
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
+  .dot {
+    opacity: 0.7;
+  }
+}
+
 // phones: title and tools share the first row, the switcher gets its own full-width row
 @media (max-width: 640px) {
   .shell-header {

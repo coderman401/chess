@@ -1,22 +1,16 @@
-// Board: frame > grid of 8 rows × 8 squares. Each occupied square holds a .unit (shadow + art);
+// Board: a grid of 8 rows × 8 squares. Each occupied square holds a .unit (shadow + art);
 // the unit is what slides/drags, the art alone rotates. Sizes use container units of the host.
 :host {
   display: block;
   container-type: inline-size;
   --hl: var(--kin-color-primary, #00bcd4);
   --hl-strong: var(--kin-color-primary-edge, #0096aa);
-  // Warm sand tint for the last move and the selected square (reads on light and dark boards).
+  // Warm sand tint for the selected square (reads on light and dark boards).
   --hl-square: #e3b95f;
   --danger: var(--kin-color-danger, #ff4b4b);
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
-}
-
-.frame {
-  padding: 1.6cqi;
-  background: var(--board-frame);
-  border-radius: 2.4cqi;
 }
 
 .grid {
@@ -34,18 +28,22 @@
 .sq {
   position: relative;
   background-color: var(--board-dark);
-  // Highlight layers combine: the check glow is drawn over the selection / last-move tint.
+  // Highlight layers combine: the check glow is drawn over the selection tint.
   background-image: var(--chk, none), var(--tint, none);
   outline: none;
 
   &.light {
     background-color: var(--board-light);
   }
-  &.last {
-    --tint: linear-gradient(color-mix(in srgb, var(--hl-square) 34%, transparent) 0 0);
-  }
   &.selected {
     --tint: linear-gradient(color-mix(in srgb, var(--hl-square) 52%, transparent) 0 0);
+    // the piece being moved is a little bigger than the rest
+    .art {
+      transform: scale(1.12);
+    }
+    .art.rotated {
+      transform: rotate(180deg) scale(1.12);
+    }
   }
   &.check {
     --chk: radial-gradient(

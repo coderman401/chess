@@ -89,6 +89,7 @@ export class BoardComponent {
   /** Sides the user may move: both for Pass & play, one otherwise, empty when locked. */
   readonly interactive = input<Color[]>([]);
   readonly legalTargets = input<(square: string) => string[]>(() => []);
+  /** Only used to animate the move; the board no longer tints it. */
   readonly lastMove = input<{ from: string; to: string } | null>(null);
   readonly checkSquare = input<string | null>(null);
   /**

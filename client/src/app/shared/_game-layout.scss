@@ -23,12 +23,11 @@
   }
 
   .board-card {
+    --kin-card-border-radius: var(--r-lg);
     order: 2;
-    padding: 8px;
-    background: var(--card);
-    border: var(--edge) solid var(--line);
-    border-bottom-width: var(--lip);
-    border-radius: var(--r-lg);
+  }
+  .board-card ::ng-deep .kin-card--content {
+    padding: 10px;
   }
 
   .side {
@@ -85,8 +84,8 @@
     .play {
       max-width: none;
     }
-    .board-card {
-      padding: 4px;
+    .board-card ::ng-deep .kin-card--content {
+      padding: 6px;
     }
     .moves {
       --move-list-height: 140px;
