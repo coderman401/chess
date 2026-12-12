@@ -119,10 +119,11 @@ describe('BoardComponent', () => {
     expect(cell('e5').classList).toContain('target');
   });
 
-  it('highlights last move and check', async () => {
+  it('highlights check, but not the last move (only the selected square is tinted)', async () => {
     await setup({ lastMove: { from: 'e2', to: 'e4' }, checkSquare: 'e8' });
-    expect(cell('e2').classList).toContain('last');
-    expect(cell('e4').classList).toContain('last');
+    expect(cell('e2').classList).not.toContain('last');
+    expect(cell('e4').classList).not.toContain('last');
+    expect(el.querySelector('.last')).toBeNull();
     expect(cell('e8').classList).toContain('check');
     expect(el.querySelectorAll('.check').length).toBe(1);
   });
