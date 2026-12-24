@@ -318,7 +318,8 @@ export class OnlinePage {
       this.sound.play(w === null ? 'draw' : w === this.me() ? 'win' : 'lose');
       if (w === this.me()) this.confetti.update((n) => n + 1);
     } else if (r.moves.length > prev.moves.length) {
-      this.sound.play(moveSound(r.moves[r.moves.length - 1].san));
+      const last = this.game()?.lastMove();
+      if (last) this.sound.play(moveSound(last));
     }
     if (r.drawOffer === this.opp() && prev.drawOffer !== r.drawOffer) this.sound.play('tap');
   }

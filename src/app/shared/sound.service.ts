@@ -1,8 +1,10 @@
 import { Injectable, Signal, signal } from '@angular/core';
 
 export type SoundCue =
-  | 'move'
+  | 'move-white'
+  | 'move-black'
   | 'capture'
+  | 'capture-queen'
   | 'check'
   | 'castle'
   | 'win'
@@ -49,18 +51,26 @@ export class SoundService {
 
   play(cue: SoundCue): void {
     if (!this.on()) return;
-    if (cue === 'move' || cue === 'castle') this.vibrate(12);
+    if (cue === 'move-white' || cue === 'move-black' || cue === 'castle') this.vibrate(12);
     if (cue === 'capture') this.vibrate(20);
+    if (cue === 'capture-queen') this.vibrate([20, 30, 30]);
     if (cue === 'shatter') this.vibrate([30, 30, 15, 30, 10]);
     if (cue === 'win') this.vibrate([20, 40, 30]);
     const ctx = this.context();
     if (!ctx) return;
     const t = ctx.currentTime;
     switch (cue) {
-      case 'move':
+      case 'move-white':
         this.tone(ctx, t, 330, 0.08, 'triangle', 0.14);
         return;
+      case 'move-black':
+        this.tone(ctx, t, 262, 0.08, 'triangle', 0.14);
+        return;
       case 'capture':
+        this.tone(ctx, t, 620, 0.05, 'square', 0.05);
+        this.tone(ctx, t + 0.03, 260, 0.12, 'triangle', 0.16);
+        return;
+      case 'capture-queen':
         this.tone(ctx, t, 620, 0.05, 'square', 0.05);
         this.tone(ctx, t + 0.03, 260, 0.12, 'triangle', 0.16);
         return;

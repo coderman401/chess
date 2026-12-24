@@ -143,7 +143,7 @@ describe('ComputerPage', () => {
     expect(board().lastMove()).toMatchObject({ from: 'e7', to: 'e5' });
     expect(board().interactive()).toEqual(['w']);
     expect(el.querySelector('chess-move-list')?.textContent).toContain('e5');
-    expect(played).toEqual(['move', 'move']);
+    expect(played).toEqual(['move-white', 'move-black']);
   });
 
   it('holds an instant reply back briefly, and still drops it on Undo', async () => {

@@ -290,7 +290,7 @@ describe('OnlinePage', () => {
     expect(board().interactive()).toEqual([]);
     await set({ turn: 'b', fen: AFTER_E4, moves: [{ san: 'e4', from: 'e2', to: 'e4' }] });
     expect(board().interactive()).toEqual(['b']);
-    expect(played).toContain('move');
+    expect(played).toContain('move-white');
     await set({ status: 'finished', result: { winner: 'w', reason: 'resigned' } });
     expect(board().interactive()).toEqual([]);
   });
@@ -339,7 +339,7 @@ describe('OnlinePage', () => {
     await settle();
     await set({ fen: AFTER_E4, turn: 'b', moves: [{ san: 'e4', from: 'e2', to: 'e4' }] });
     expect(board().fen()).toBe(AFTER_E4);
-    expect(board().lastMove()).toEqual({ from: 'e2', to: 'e4', san: 'e4' });
+    expect(board().lastMove()).toEqual({ from: 'e2', to: 'e4', san: 'e4', color: 'w' });
   });
 
   it('counts down an away opponent on their turn and claims the win at 60 s', async () => {

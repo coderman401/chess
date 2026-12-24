@@ -154,7 +154,7 @@ describe('PassPlayPage', () => {
     expect(card('white').textContent).toContain('4:58');
     expect(card('black').textContent).toContain('4:57');
     expect(el.querySelector('chess-move-list')?.textContent).toContain('e5');
-    expect(played).toEqual(['move', 'move']);
+    expect(played).toEqual(['move-white', 'move-black']);
   });
 
   it('Undo takes back one half-move and keeps the clocks as they were', async () => {

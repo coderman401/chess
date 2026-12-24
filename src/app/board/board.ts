@@ -51,6 +51,12 @@ interface Ghost {
   col: number;
 }
 
+interface Hit {
+  id: number;
+  row: number;
+  col: number;
+}
+
 /** Piece placement of a FEN as square → piece key. */
 export function parsePlacement(fen: string): Map<string, PieceKey> {
   const board = new Map<string, PieceKey>();
@@ -155,6 +161,8 @@ export class BoardComponent {
   } | null>(null);
   protected readonly promotion = signal<{ from: string; to: string; color: Color } | null>(null);
   protected readonly ghosts = signal<Ghost[]>([]);
+  /** Squares where a piece was just taken, lit up for a moment. */
+  protected readonly hits = signal<Hit[]>([]);
   /** The mated king is breaking apart right now (afterwards it just lies there). */
   protected readonly breaking = signal(false);
 
@@ -240,12 +248,16 @@ export class BoardComponent {
     return d && d.from === square ? `translate(${d.dx}px, ${d.dy}px)` : null;
   }
 
-  protected ghostStyle(g: Ghost) {
+  protected ghostStyle(g: Ghost | Hit) {
     return { left: `${g.col * 12.5}%`, top: `${g.row * 12.5}%` };
   }
 
   protected dropGhost(id: number): void {
     this.ghosts.update((gs) => gs.filter((g) => g.id !== id));
+  }
+
+  protected dropHit(id: number): void {
+    this.hits.update((hs) => hs.filter((h) => h.id !== id));
   }
 
   /** Focused square for the roving tabindex: last keyboard position, else the selection, else a1/h8 corner. */
@@ -424,11 +436,12 @@ export class BoardComponent {
     this.press = null;
     this.drag.set(null);
     this.ghosts.set([]);
+    this.hits.set([]);
     const prev = this.prevBoard;
     this.prevBoard = board;
     const dragged = this.draggedMove;
     this.draggedMove = null;
-    if (!prev || reducedMotion()) return;
+    if (!prev) return;
 
     const removed: string[] = [];
     const added: string[] = [];
@@ -452,6 +465,11 @@ export class BoardComponent {
     }
     const o = this.orientation();
     const captured = removed.filter((sq) => !used.has(sq));
+    // Fewer pieces than before: these were taken, not taken back by an undo.
+    if (board.size < prev.size) {
+      this.hits.set(captured.map((sq) => ({ id: ++this.ghostId, ...cellOf(sq, o) })));
+    }
+    if (reducedMotion()) return; // the light above only fades; nothing else moves
     this.ghosts.set(
       captured.map((sq) => ({ id: ++this.ghostId, piece: prev.get(sq)!, ...cellOf(sq, o) })),
     );

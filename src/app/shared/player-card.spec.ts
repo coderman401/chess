@@ -64,7 +64,7 @@ describe('PlayerCardComponent', () => {
     expect(el.querySelector('.clock')?.classList).toContain('low');
   });
 
-  it('shows captured pieces, the material lead, score and badge', async () => {
+  it('shows captured pieces, points, score and badge', async () => {
     const el = await render({
       captured: ['p', 'p', 'n'],
       materialDiff: 3,
@@ -72,13 +72,28 @@ describe('PlayerCardComponent', () => {
       badge: 'offline',
     });
     expect(el.querySelectorAll('.captured .cap').length).toBe(3);
-    expect(el.querySelector('.diff')?.textContent?.trim()).toBe('+3');
+    expect(el.querySelector('.points')?.textContent?.trim()).toBe('3 points');
     expect(el.querySelector('.score')?.textContent?.trim()).toBe('2');
     expect(el.textContent).toContain('offline');
   });
 
-  it('hides the material lead when not ahead', async () => {
-    const el = await render({ materialDiff: 0 });
-    expect(el.querySelector('.diff')).toBeNull();
+  it('shows points gained going up and points lost going down, and nothing when level', async () => {
+    let chip = (await render({ materialDiff: 1 })).querySelector('.points')!;
+    expect(chip.classList).toContain('up');
+    expect(chip.textContent?.trim()).toBe('1 point');
+    expect(chip.getAttribute('aria-label')).toBe('Up 1 point');
+
+    chip = (await render({ materialDiff: -4 })).querySelector('.points')!;
+    expect(chip.classList).not.toContain('up');
+    expect(chip.textContent?.trim()).toBe('4 points');
+    expect(chip.getAttribute('aria-label')).toBe('Down 4 points');
+
+    expect((await render({ materialDiff: 0 })).querySelector('.points')).toBeNull();
+  });
+
+  it('has a clock icon next to the time', async () => {
+    const el = await render({ clockMs: 90_000 });
+    expect(el.querySelector('.clock svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(el.querySelector('.clock')?.getAttribute('aria-label')).toBe('Clock 1:30');
   });
 });

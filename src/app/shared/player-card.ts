@@ -24,7 +24,7 @@ const ORDER: PieceType[] = ['p', 'n', 'b', 'r', 'q', 'k'];
 
 /**
  * One side of the match strip: avatar, name (+ badge such as "offline" / "thinking…"), the
- * pieces this player has captured with their material lead, an optional room score, and the
+ * points they are up or down, the pieces they have captured, an optional room score, and the
  * clock. Project `[avatar]` content to replace the default king tile.
  */
 @Component({
@@ -51,17 +51,36 @@ const ORDER: PieceType[] = ['p', 'n', 'b', 'r', 'q', 'k'];
               <kin-badge class="tag" size="sm" [rounded]="true" [color]="badgeColor()" [text]="b" />
             }
           </span>
-          <span
-            class="captured"
-            [attr.role]="capturedLabel() ? 'img' : null"
-            [attr.aria-label]="capturedLabel()"
-          >
-            @for (c of capturedArt(); track $index) {
-              <span class="cap" [class.gap]="c.gap" [innerHTML]="c.html"></span>
+          <span class="loot">
+            <!-- tracked by value, so the chip pops again whenever the points change -->
+            @for (d of points(); track d) {
+              <span
+                class="points"
+                role="img"
+                [class.up]="d > 0"
+                [attr.aria-label]="(d > 0 ? 'Up ' : 'Down ') + pointsText()"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  @if (d > 0) {
+                    <path d="M12 3 L21 12.5 H16.5 V20 H7.5 V12.5 H3 Z" />
+                    <path class="shine" d="M10.8 9.2 V16.5" />
+                  } @else {
+                    <path d="M12 21 L3 11.5 H7.5 V4 H16.5 V11.5 H21 Z" />
+                    <path class="shine" d="M10.8 7 V13" />
+                  }
+                </svg>
+                {{ pointsText() }}
+              </span>
             }
-            @if (materialDiff() > 0) {
-              <span class="diff">+{{ materialDiff() }}</span>
-            }
+            <span
+              class="captured"
+              [attr.role]="capturedLabel() ? 'img' : null"
+              [attr.aria-label]="capturedLabel()"
+            >
+              @for (c of capturedArt(); track $index) {
+                <span class="cap" [class.gap]="c.gap" [innerHTML]="c.html"></span>
+              }
+            </span>
           </span>
         </div>
         @if (score() !== null) {
@@ -74,8 +93,13 @@ const ORDER: PieceType[] = ['p', 'n', 'b', 'r', 'q', 'k'];
             [class.running]="running()"
             [class.low]="low()"
             [attr.aria-label]="'Clock ' + clock()"
-            >{{ clock() }}</span
           >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle class="face" cx="12" cy="12" r="10.5" />
+              <path class="hands" d="M12 6.5 V12 L16 14.5" />
+            </svg>
+            {{ clock() }}
+          </span>
         }
       </div>
     </kin-card>
@@ -144,10 +168,59 @@ const ORDER: PieceType[] = ['p', 'n', 'b', 'r', 'q', 'k'];
     .tag {
       flex: none;
     }
+    .loot {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0 8px;
+      min-height: 22px;
+    }
+    .points {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      color: var(--loss);
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+      white-space: nowrap;
+      animation: pop 0.35s var(--ease-pop);
+    }
+    .points.up {
+      color: var(--gain);
+    }
+    .points svg {
+      width: 18px;
+      height: 18px;
+      fill: var(--loss-icon);
+      stroke: var(--loss-icon);
+      stroke-width: 3;
+      stroke-linejoin: round;
+    }
+    .points.up svg {
+      fill: var(--gain-icon);
+      stroke: var(--gain-icon);
+    }
+    .points .shine {
+      fill: none;
+      stroke: #fff;
+      stroke-opacity: 0.45;
+      stroke-linecap: round;
+    }
+    @keyframes pop {
+      from {
+        transform: scale(0.5);
+        opacity: 0;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .points {
+        animation: none;
+      }
+    }
     .captured {
       display: flex;
       align-items: center;
-      min-height: 22px;
       flex-wrap: wrap;
     }
     .cap,
@@ -162,12 +235,6 @@ const ORDER: PieceType[] = ['p', 'n', 'b', 'r', 'q', 'k'];
     .cap.gap {
       margin-left: -3px;
     }
-    .diff {
-      margin-left: 4px;
-      color: var(--muted);
-      font-size: 13px;
-      font-weight: 800;
-    }
     .score {
       flex: none;
       font-size: 26px;
@@ -177,14 +244,33 @@ const ORDER: PieceType[] = ['p', 'n', 'b', 'r', 'q', 'k'];
     }
     .clock {
       flex: none;
-      min-width: 64px;
-      padding: 4px 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-width: 96px;
+      padding: 4px 10px 4px 8px;
       border-radius: 10px;
       background: var(--fill);
       color: var(--heading);
       font: 800 20px/1.2 var(--font-ui);
-      text-align: center;
       font-variant-numeric: tabular-nums;
+    }
+    .clock svg {
+      flex: none;
+      width: 20px;
+      height: 20px;
+    }
+    .clock .face {
+      fill: currentColor;
+      fill-opacity: 0.2;
+    }
+    .clock .hands {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
     .clock.running {
       background: var(--kin-color-primary);
@@ -210,6 +296,7 @@ export class PlayerCardComponent {
   readonly running = input(false);
   /** Pieces this player has taken (the opponent's colour). */
   readonly captured = input<PieceType[]>([]);
+  /** Points this player is up (positive) or down (negative) from captures; 0 hides them. */
   readonly materialDiff = input(0);
   /** Room score; null hides it. */
   readonly score = input<number | null>(null);
@@ -221,6 +308,13 @@ export class PlayerCardComponent {
   protected readonly low = computed(() => {
     const ms = this.clockMs();
     return ms !== null && ms < LOW_TIME_MS;
+  });
+
+  /** The points chip's value as a list of none or one, for the template's keyed loop. */
+  protected readonly points = computed(() => (this.materialDiff() ? [this.materialDiff()] : []));
+  protected readonly pointsText = computed(() => {
+    const n = Math.abs(this.materialDiff());
+    return `${n} ${n === 1 ? 'point' : 'points'}`;
   });
 
   protected readonly king = computed(() => this.svg(`${this.color()}K`));
@@ -238,8 +332,7 @@ export class PlayerCardComponent {
     const n = this.captured().length;
     if (!n) return null;
     const names = this.captured().map((t) => PIECE_NAMES[t]);
-    const lead = this.materialDiff() > 0 ? `, +${this.materialDiff()}` : '';
-    return `Captured: ${names.join(', ')}${lead}`;
+    return `Captured: ${names.join(', ')}`;
   });
 
   protected readonly label = computed(() => {

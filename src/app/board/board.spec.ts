@@ -374,6 +374,49 @@ describe('BoardComponent', () => {
     expect(el.querySelector('.selected')).toBeNull();
   });
 
+  describe('the light on a square where a piece was taken', () => {
+    const hits = () => [...el.querySelectorAll<HTMLElement>('.hit')];
+    const at = (h: HTMLElement) => [h.style.left, h.style.top];
+    async function go(fen: string, to: string) {
+      await setup({ fen });
+      fixture.componentRef.setInput('fen', to);
+      await fixture.whenStable();
+    }
+    afterEach(() => vi.unstubAllGlobals());
+
+    const BEFORE = '4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1';
+    const AFTER = '4k3/8/8/3P4/8/8/8/4K3 b - - 0 1';
+
+    it('lights the square, once, until it has faded', async () => {
+      await go(BEFORE, AFTER);
+      expect(hits().map(at)).toEqual([['37.5%', '37.5%']]); // d5
+      hits()[0].dispatchEvent(new Event('animationend'));
+      await fixture.whenStable();
+      expect(hits()).toEqual([]);
+    });
+
+    it('en passant lights the taken pawn, not the empty square behind it', async () => {
+      await go('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1', '4k3/8/3P4/8/8/8/8/4K3 b - - 0 1');
+      expect(hits().map(at)).toEqual([['37.5%', '37.5%']]);
+    });
+
+    it('stays dark for a plain move and for undoing a capture or a promotion', async () => {
+      await go(BEFORE, '4k3/8/8/3pP3/8/8/8/4K3 b - - 0 1');
+      expect(hits()).toEqual([]);
+      await go(AFTER, BEFORE);
+      expect(hits()).toEqual([]);
+      await go('3Qk3/8/8/8/8/8/8/4K3 b - - 0 1', '4k3/3P4/8/8/8/8/8/4K3 w - - 0 1');
+      expect(hits()).toEqual([]);
+    });
+
+    it('still shows with reduced motion, without the piece flying out', async () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      await go(BEFORE, AFTER);
+      expect(hits().length).toBe(1);
+      expect(el.querySelector('.ghost')).toBeNull();
+    });
+  });
+
   describe('a mated king', () => {
     const MATE = 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3';
     let played: string[];

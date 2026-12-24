@@ -180,7 +180,7 @@ export class ComputerPage {
     this.clock.pause();
     this.running.set(false);
     this.clockArmed = true;
-    this.afterMove(r.san);
+    this.afterMove();
     this.requestEngineMove();
   }
 
@@ -228,11 +228,11 @@ export class ComputerPage {
       this.clock.start(this.human);
       this.running.set(true);
     }
-    this.afterMove(r.san);
+    this.afterMove();
   }
 
   /** After either side's move: game end (which saves) or the move sound, then save. */
-  private afterMove(san: string): void {
+  private afterMove(): void {
     this.token++;
     this.rev.update((n) => n + 1);
     const res = this.game.result();
@@ -240,7 +240,7 @@ export class ComputerPage {
       this.endGame(res);
       return;
     }
-    this.sound.play(moveSound(san));
+    this.sound.play(moveSound(this.game.lastMove()!));
     this.save();
   }
 

@@ -7,6 +7,9 @@ export interface HistoryEntry {
   san: string;
   from: string;
   to: string;
+  color: Color;
+  /** The piece this move took, if any (also en passant). */
+  captured?: PieceType;
 }
 
 /** Local (pass & play / vs computer) game state, backed by chess.js. No Angular dependency. */
@@ -46,14 +49,22 @@ export class LocalGame {
 
   legalTargets(square: string): string[] {
     try {
-      return [...new Set(this.chess.moves({ square: square as never, verbose: true }).map((m) => m.to))];
+      return [
+        ...new Set(this.chess.moves({ square: square as never, verbose: true }).map((m) => m.to)),
+      ];
     } catch {
       return [];
     }
   }
 
   history(): HistoryEntry[] {
-    return this.chess.history({ verbose: true }).map((m) => ({ san: m.san, from: m.from, to: m.to }));
+    return this.chess.history({ verbose: true }).map((m) => ({
+      san: m.san,
+      from: m.from,
+      to: m.to,
+      color: m.color,
+      ...(m.captured && { captured: m.captured }),
+    }));
   }
 
   lastMove(): HistoryEntry | null {
@@ -118,7 +129,8 @@ export class LocalGame {
       if (!Array.isArray(moves)) return new LocalGame();
       const clean: MoveInput[] = moves.map((m: unknown) => {
         const o = m as Partial<MoveInput> | null;
-        if (!o || typeof o.from !== 'string' || typeof o.to !== 'string') throw new Error('bad move');
+        if (!o || typeof o.from !== 'string' || typeof o.to !== 'string')
+          throw new Error('bad move');
         const mv: MoveInput = { from: o.from, to: o.to };
         if (o.promotion !== undefined) {
           if (!['q', 'r', 'b', 'n'].includes(o.promotion)) throw new Error('bad promotion');

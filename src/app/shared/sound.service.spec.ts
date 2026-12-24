@@ -25,8 +25,10 @@ describe('SoundService', () => {
   it('plays every cue without throwing, even without Web Audio', () => {
     const svc = fresh();
     for (const cue of [
-      'move',
+      'move-white',
+      'move-black',
       'capture',
+      'capture-queen',
       'check',
       'castle',
       'win',

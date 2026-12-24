@@ -43,6 +43,12 @@
   --piece-white-line: #9bb0bb;
   --piece-shadow: rgb(0 0 0 / 0.1); // #e5e5e5 on the light squares
 
+  // points up / down on the player cards (text needs more contrast than the icon)
+  --gain: #3a7d00;
+  --gain-icon: #58b300;
+  --loss: var(--kin-color-danger-text);
+  --loss-icon: #f04438;
+
   color-scheme: light;
 }
 
@@ -67,6 +73,10 @@
   --piece-white: #dbe6ec;
   --piece-white-line: #7d939d;
   --piece-shadow: rgb(0 0 0 / 0.32);
+
+  --gain: #93dc4f;
+  --gain-icon: #6fc02a;
+  --loss-icon: #e0453a;
 
   color-scheme: dark;
 }

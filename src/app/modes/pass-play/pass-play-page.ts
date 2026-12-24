@@ -159,7 +159,7 @@ export class PassPlayPage {
       this.clock.start(this.game.turn()); // banks the mover's time; from White's first move on
       this.running.set(true);
     }
-    this.sound.play(moveSound(r.san));
+    this.sound.play(moveSound(this.game.lastMove()!));
     this.save();
   }
 

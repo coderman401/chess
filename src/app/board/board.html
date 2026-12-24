@@ -73,6 +73,14 @@
       }
     </div>
   }
+  @for (h of hits(); track h.id) {
+    <div
+      class="hit"
+      aria-hidden="true"
+      [style]="ghostStyle(h)"
+      (animationend)="$event.target === $event.currentTarget && dropHit(h.id)"
+    ></div>
+  }
   @if (promotion(); as p) {
     <div
       class="backdrop"
