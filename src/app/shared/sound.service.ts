@@ -60,19 +60,25 @@ export class SoundService {
     if (!ctx) return;
     const t = ctx.currentTime;
     switch (cue) {
+      // Each side has its own knock, Black's a third higher, so you can hear who moved.
       case 'move-white':
-        this.tone(ctx, t, 330, 0.08, 'triangle', 0.14);
+        this.knock(ctx, t, 196);
         return;
       case 'move-black':
-        this.tone(ctx, t, 262, 0.08, 'triangle', 0.14);
+        this.knock(ctx, t, 247);
         return;
+      // A piece drops off the board: a bright note falling onto a softer, lower one.
       case 'capture':
-        this.tone(ctx, t, 620, 0.05, 'square', 0.05);
-        this.tone(ctx, t + 0.03, 260, 0.12, 'triangle', 0.16);
+        this.crackle(ctx, t, 0.012, 2400, 0.1);
+        this.glide(ctx, t, 988, 659, 0.05, 0.42, 'sine', 0.3);
+        this.glide(ctx, t + 0.075, 659, 494, 0.05, 0.36, 'triangle', 0.12);
         return;
+      // The queen goes: the same start, but leaping up into a little fanfare.
       case 'capture-queen':
-        this.tone(ctx, t, 620, 0.05, 'square', 0.05);
-        this.tone(ctx, t + 0.03, 260, 0.12, 'triangle', 0.16);
+        this.crackle(ctx, t, 0.012, 2400, 0.1);
+        this.glide(ctx, t, 659, 1175, 0.045, 0.16, 'sine', 0.28);
+        this.glide(ctx, t + 0.085, 1175, 1568, 0.03, 0.42, 'sine', 0.24);
+        this.glide(ctx, t + 0.085, 392, 392, 0.03, 0.34, 'triangle', 0.1);
         return;
       case 'castle':
         this.tone(ctx, t, 330, 0.07, 'triangle', 0.13);
@@ -126,6 +132,41 @@ export class SoundService {
       osc.frequency.setValueAtTime(freq, start);
       gain.gain.setValueAtTime(0.0001, start);
       gain.gain.exponentialRampToValueAtTime(peak, start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    } catch {
+      /* audio graph unavailable */
+    }
+  }
+
+  /** A wooden piece set down: a low note with a woody overtone and a hint of a tap. */
+  private knock(ctx: AudioContext, t: number, freq: number): void {
+    this.crackle(ctx, t, 0.01, freq * 8, 0.09);
+    this.glide(ctx, t, freq * 1.12, freq, 0.02, 0.2, 'triangle', 0.24);
+    this.glide(ctx, t, freq * 2.7, freq * 2.7, 0.02, 0.06, 'sine', 0.06);
+  }
+
+  /** A struck note: instant attack, sliding `from` → `to` over `slide` s, then ringing out. */
+  private glide(
+    ctx: AudioContext,
+    start: number,
+    from: number,
+    to: number,
+    slide: number,
+    dur: number,
+    type: OscillatorType,
+    peak: number,
+  ): void {
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(from, start);
+      osc.frequency.exponentialRampToValueAtTime(to, start + slide);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(peak, start + 0.003);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
       osc.connect(gain).connect(ctx.destination);
       osc.start(start);
