@@ -129,19 +129,28 @@
   }
 }
 
-// sized to the pieces' elliptical bases, peeking out below them and a little to the right
-// (light from the top left)
+// the king's chunks fly over the neighbouring pieces, then lie in a wide, flat heap
+.unit.broken {
+  z-index: 4;
+  .shadow {
+    left: 10%;
+    right: 10%;
+    height: 32%;
+  }
+}
+
+// a round pool of shade under the piece's base, showing below and beside it
 .shadow {
   position: absolute;
-  left: 18%;
-  right: 16%;
-  bottom: 1.5%;
-  height: 15%;
+  left: 23%;
+  right: 23%;
+  bottom: 5%;
+  height: 40%;
   border-radius: 50%;
   background: var(--piece-shadow);
-  // rotated (top-side) pieces stand on the top edge: the unrotated shadow moves there
+  // rotated (top-side) pieces stand towards the top edge: the unrotated shadow moves there
   &.top {
-    top: 1.5%;
+    top: 5%;
     bottom: auto;
   }
 }

@@ -252,6 +252,19 @@ describe('PassPlayPage', () => {
     expect(button('undo').disabled).toBe(true);
   });
 
+  it('a king in check stays whole when its player resigns', async () => {
+    await create();
+    await start('Free time, no clock');
+    await move('e2', 'e4');
+    await move('f7', 'f6');
+    await move('d1', 'h5');
+    expect(board().checkSquare()).toBe('e8');
+    await click('resign');
+    expect(el.textContent).toContain('Black resigned');
+    expect(board().matedSquare()).toBeNull();
+    expect(el.querySelector('chess-broken-king')).toBeNull();
+  });
+
   it('a flag hands the win to the other side, with the low-time warning first', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
     await create();
@@ -278,6 +291,7 @@ describe('PassPlayPage', () => {
     expect(el.textContent).toContain('Black wins');
     expect(el.textContent).toContain('Checkmate');
     expect(played.at(-1)).toBe('win');
+    expect(el.querySelector('[data-square="e1"] chess-broken-king.breaking')).not.toBeNull();
     const stats = TestBed.inject(StatsService);
     expect(stats.stats().passPlay).toEqual({ white: 0, black: 1, draws: 0 });
 
@@ -285,6 +299,9 @@ describe('PassPlayPage', () => {
     expect(el.textContent).toContain('Black wins');
     expect(board().interactive()).toEqual([]);
     expect(stats.stats().passPlay).toEqual({ white: 0, black: 1, draws: 0 });
+    // still in pieces, but it doesn't break again
+    expect(el.querySelector('[data-square="e1"] chess-broken-king')).not.toBeNull();
+    expect(el.querySelector('chess-broken-king.breaking')).toBeNull();
   });
 
   it('New game asks during a game, then returns to the setup card', async () => {

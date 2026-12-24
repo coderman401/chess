@@ -469,6 +469,28 @@ describe('OnlinePage', () => {
     expect(board().orientation()).toBe('b');
   });
 
+  it('breaks the mated king, but not one whose player resigned while in check', async () => {
+    const MATE = 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3';
+    await create();
+    sock.enter(state(), 'w');
+    await settle();
+    await set({
+      fen: MATE,
+      moves: [
+        { san: 'f3', from: 'f2', to: 'f3' },
+        { san: 'e5', from: 'e7', to: 'e5' },
+        { san: 'g4', from: 'g2', to: 'g4' },
+        { san: 'Qh4#', from: 'd8', to: 'h4' },
+      ],
+      status: 'finished',
+      result: { winner: 'b', reason: 'checkmate' },
+    });
+    expect(el.querySelector('[data-square="e1"] chess-broken-king.breaking')).not.toBeNull();
+    await set({ result: { winner: 'b', reason: 'resigned' } });
+    expect(board().checkSquare()).toBe('e1');
+    expect(el.querySelector('chess-broken-king')).toBeNull();
+  });
+
   describe('after the game ends', () => {
     const FINISHED = { status: 'finished', result: { winner: 'w', reason: 'checkmate' } } as const;
     const toast = () => el.querySelector('chess-result-toast .toast');

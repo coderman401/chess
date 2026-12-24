@@ -35,6 +35,7 @@ describe('SoundService', () => {
       'join',
       'tap',
       'lowtime',
+      'shatter',
     ] as const) {
       expect(() => svc.play(cue)).not.toThrow();
     }

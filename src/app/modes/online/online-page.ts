@@ -201,6 +201,10 @@ export class OnlinePage {
     const g = this.game();
     return g?.inCheck() ? g.kingSquare(g.turn()) : null;
   });
+  /** Where the king fell: set only when the game ended by checkmate. */
+  protected readonly matedSquare = computed(() =>
+    this.result()?.reason === 'checkmate' ? this.checkSquare() : null,
+  );
   protected readonly legalTargets = computed(() => {
     const g = this.game();
     return (square: string) => g?.legalTargets(square) ?? [];

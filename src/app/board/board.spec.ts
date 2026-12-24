@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BoardComponent } from './board';
 import { Color, MoveInput } from '../chess/types';
+import { SoundService } from '../shared/sound.service';
+import { BREAK_MS, BURST_MS } from './broken-king';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -20,6 +22,7 @@ describe('BoardComponent', () => {
     legalTargets?: (sq: string) => string[];
     lastMove?: { from: string; to: string } | null;
     checkSquare?: string | null;
+    matedSquare?: string | null;
     rotateTop?: boolean;
   }) {
     fixture = TestBed.createComponent(BoardComponent);
@@ -369,5 +372,92 @@ describe('BoardComponent', () => {
     );
     await fixture.whenStable();
     expect(el.querySelector('.selected')).toBeNull();
+  });
+
+  describe('a mated king', () => {
+    const MATE = 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3';
+    let played: string[];
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      played = [];
+      vi.spyOn(TestBed.inject(SoundService), 'play').mockImplementation((c) => void played.push(c));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    const king = () => cell('e1').querySelector<HTMLElement>('chess-broken-king');
+    async function set(inputs: Record<string, unknown>) {
+      for (const [k, v] of Object.entries(inputs)) fixture.componentRef.setInput(k, v);
+      await fixture.whenStable();
+    }
+    async function advance(ms: number) {
+      await vi.advanceTimersByTimeAsync(ms);
+      await fixture.whenStable();
+    }
+
+    it('breaks once, with one crack sound at the burst, then stays as rubble', async () => {
+      await setup({});
+      expect(king()).toBeNull();
+      await set({ fen: MATE, checkSquare: 'e1', matedSquare: 'e1' });
+      expect(king()?.classList).toContain('breaking');
+      expect(cell('e1').querySelector('.piece')).toBeNull();
+      expect(el.querySelectorAll('chess-broken-king').length).toBe(1);
+      expect(cell('e1').getAttribute('aria-label')).toBe('e1, white king, checkmated');
+      expect(played).toEqual([]);
+      await advance(BURST_MS);
+      expect(played).toEqual(['shatter']);
+      await advance(BREAK_MS);
+      expect(king()).not.toBeNull();
+      expect(king()?.classList).not.toContain('breaking');
+      expect(played).toEqual(['shatter']);
+    });
+
+    it('flipping the board keeps the rubble without replaying it', async () => {
+      await setup({});
+      await set({ fen: MATE, matedSquare: 'e1' });
+      await advance(BREAK_MS);
+      await set({ orientation: 'b' });
+      expect(king()).not.toBeNull();
+      expect(king()?.classList).not.toContain('breaking');
+      expect(played).toEqual(['shatter']);
+    });
+
+    it('a board opened on a finished game shows the rubble only', async () => {
+      await setup({ fen: MATE, matedSquare: 'e1' });
+      expect(king()).not.toBeNull();
+      expect(king()?.classList).not.toContain('breaking');
+      await advance(BREAK_MS);
+      expect(played).toEqual([]);
+    });
+
+    it('reduced motion shows the rubble only', async () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      await setup({});
+      await set({ fen: MATE, matedSquare: 'e1' });
+      expect(king()).not.toBeNull();
+      expect(king()?.classList).not.toContain('breaking');
+      await advance(BREAK_MS);
+      expect(played).toEqual([]);
+    });
+
+    it('the next game has a whole king, and no late crack', async () => {
+      await setup({});
+      await set({ fen: MATE, matedSquare: 'e1' });
+      await set({ fen: START, matedSquare: null });
+      expect(king()).toBeNull();
+      expect(cell('e1').querySelector('.piece')?.getAttribute('data-piece')).toBe('wK');
+      await advance(BREAK_MS);
+      expect(played).toEqual([]);
+    });
+
+    it('breaks the way up it is drawn for the player opposite', async () => {
+      await setup({ rotateTop: true, orientation: 'b' });
+      await set({ fen: MATE, matedSquare: 'e1' });
+      expect(king()?.classList).toContain('rotated');
+    });
   });
 });

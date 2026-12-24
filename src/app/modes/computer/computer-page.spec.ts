@@ -358,6 +358,8 @@ describe('ComputerPage', () => {
 
     expect(engine.bestMove).toHaveBeenCalledTimes(3);
     expect(played).toEqual(['win']);
+    expect(board().matedSquare()).toBe('e8');
+    expect(el.querySelector('[data-square="e8"] chess-broken-king')).not.toBeNull();
     expect(el.textContent).toContain('You won!');
     expect(el.textContent).toContain('Checkmate');
     expect(el.querySelectorAll('chess-confetti .piece').length).toBeGreaterThan(0);
@@ -370,11 +372,13 @@ describe('ComputerPage', () => {
     await settle();
     expect(el.querySelector('chess-result-toast .toast')).not.toBeNull();
     expect(board().fen()).not.toBe(START);
+    expect(played).toEqual(['win', 'shatter']); // the king has broken by now
     // ... and a new game starts by itself, with no confirm and the same level.
     await vi.advanceTimersByTimeAsync(200);
     await settle();
     expect(openConfirm).not.toHaveBeenCalled();
     expect(board().fen()).toBe(START);
+    expect(el.querySelector('chess-broken-king')).toBeNull();
     expect(el.querySelector('chess-result-toast .toast')).toBeNull();
     expect(board().interactive()).toEqual(['w']);
   });

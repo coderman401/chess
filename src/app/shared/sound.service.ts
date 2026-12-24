@@ -1,7 +1,17 @@
 import { Injectable, Signal, signal } from '@angular/core';
 
 export type SoundCue =
-  'move' | 'capture' | 'check' | 'castle' | 'win' | 'lose' | 'draw' | 'join' | 'tap' | 'lowtime';
+  | 'move'
+  | 'capture'
+  | 'check'
+  | 'castle'
+  | 'win'
+  | 'lose'
+  | 'draw'
+  | 'join'
+  | 'tap'
+  | 'lowtime'
+  | 'shatter';
 
 export const SOUND_KEY = 'chess.sound';
 
@@ -41,6 +51,7 @@ export class SoundService {
     if (!this.on()) return;
     if (cue === 'move' || cue === 'castle') this.vibrate(12);
     if (cue === 'capture') this.vibrate(20);
+    if (cue === 'shatter') this.vibrate([30, 30, 15, 30, 10]);
     if (cue === 'win') this.vibrate([20, 40, 30]);
     const ctx = this.context();
     if (!ctx) return;
@@ -66,6 +77,14 @@ export class SoundService {
         return;
       case 'lowtime':
         this.tone(ctx, t, 1320, 0.04, 'sine', 0.07);
+        return;
+      case 'shatter':
+        this.crackle(ctx, t, 0.09, 1400, 0.32);
+        this.tone(ctx, t, 130, 0.18, 'triangle', 0.2);
+        // chunks landing
+        this.crackle(ctx, t + 0.4, 0.05, 2200, 0.12);
+        this.crackle(ctx, t + 0.47, 0.04, 2800, 0.08);
+        this.tone(ctx, t + 0.4, 190, 0.07, 'triangle', 0.1);
         return;
       case 'join':
         [523, 784].forEach((f, i) => this.tone(ctx, t + i * 0.09, f, 0.12, 'sine'));
@@ -101,6 +120,29 @@ export class SoundService {
       osc.connect(gain).connect(ctx.destination);
       osc.start(start);
       osc.stop(start + dur + 0.02);
+    } catch {
+      /* audio graph unavailable */
+    }
+  }
+
+  /** A short burst of filtered noise: something hard snapping. */
+  private crackle(ctx: AudioContext, start: number, dur: number, freq: number, peak: number): void {
+    try {
+      const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 3;
+      }
+      const noise = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      noise.buffer = buffer;
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(freq, start);
+      filter.Q.setValueAtTime(0.7, start);
+      gain.gain.setValueAtTime(peak, start);
+      noise.connect(filter).connect(gain).connect(ctx.destination);
+      noise.start(start);
     } catch {
       /* audio graph unavailable */
     }

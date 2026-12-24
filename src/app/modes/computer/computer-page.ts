@@ -128,6 +128,10 @@ export class ComputerPage {
     this.rev();
     return this.game.inCheck() ? this.game.kingSquare(this.game.turn()) : null;
   });
+  /** Where the king fell: set only when the game ended by checkmate. */
+  protected readonly matedSquare = computed(() =>
+    this.result()?.reason === 'checkmate' ? this.checkSquare() : null,
+  );
   protected readonly humanClock = computed(
     () => (this.rev(), this.now(), this.clock.remaining(this.human)),
   );

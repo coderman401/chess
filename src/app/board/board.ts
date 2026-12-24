@@ -15,6 +15,8 @@ import {
 } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Color, MoveInput } from '../chess/types';
+import { SoundService } from '../shared/sound.service';
+import { BREAK_MS, BrokenKingComponent, BURST_MS } from './broken-king';
 import { cellOf, squareAt } from './geometry';
 import { PIECE_NAMES, PIECE_SVG, PieceKey } from './pieces';
 import { Promotion, PromotionPickerComponent } from './promotion-picker';
@@ -79,7 +81,7 @@ function reducedMotion(): boolean {
 @Component({
   selector: 'chess-board',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PromotionPickerComponent],
+  imports: [BrokenKingComponent, PromotionPickerComponent],
   templateUrl: './board.html',
   styleUrl: './board.scss',
 })
@@ -92,6 +94,8 @@ export class BoardComponent {
   /** Only used to animate the move; the board no longer tints it. */
   readonly lastMove = input<{ from: string; to: string } | null>(null);
   readonly checkSquare = input<string | null>(null);
+  /** The checkmated king's square: the king there breaks apart and stays in pieces. */
+  readonly matedSquare = input<string | null>(null);
   /**
    * Pass & play: draw the pieces of the side at the top rotated 180°. Their shadow layer is not
    * rotated; it moves to the top edge of the square, where the rotated piece's base is.
@@ -104,6 +108,7 @@ export class BoardComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly gridRef = viewChild.required<ElementRef<HTMLElement>>('grid');
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly sound = inject(SoundService);
 
   /** Static, trusted markup (Angular's sanitizer would strip <svg>). */
   protected readonly svg = Object.fromEntries(
@@ -116,6 +121,7 @@ export class BoardComponent {
   protected readonly rows = computed<BoardCell[][]>(() => {
     const board = this.board();
     const o = this.orientation();
+    const mated = this.matedSquare();
     return Array.from({ length: 8 }, (_, row) =>
       Array.from({ length: 8 }, (_, col) => {
         const square = squareAt(row, col, o);
@@ -129,7 +135,8 @@ export class BoardComponent {
           piece,
           light: (fileIdx + rankNum) % 2 === 1,
           label: piece
-            ? `${square}, ${piece[0] === 'w' ? 'white' : 'black'} ${PIECE_NAMES[piece[1].toLowerCase()]}`
+            ? `${square}, ${piece[0] === 'w' ? 'white' : 'black'} ${PIECE_NAMES[piece[1].toLowerCase()]}` +
+              (square === mated ? ', checkmated' : '')
             : square,
           file: row === 7 ? square[0] : null,
           rank: col === 0 ? square[1] : null,
@@ -148,6 +155,8 @@ export class BoardComponent {
   } | null>(null);
   protected readonly promotion = signal<{ from: string; to: string; color: Color } | null>(null);
   protected readonly ghosts = signal<Ghost[]>([]);
+  /** The mated king is breaking apart right now (afterwards it just lies there). */
+  protected readonly breaking = signal(false);
 
   protected readonly targets = computed(() => {
     const sel = this.selected();
@@ -169,12 +178,28 @@ export class BoardComponent {
   private draggedMove: { from: string; to: string } | null = null;
   private prevBoard: Map<string, PieceKey> | null = null;
   private ghostId = 0;
+  private shown = false; // the board has been on screen before this change
 
   constructor() {
     // Whenever the position changes: drop the selection, close the picker, animate what moved.
     effect(() => {
       const board = this.board();
       untracked(() => this.onPositionChange(board));
+    });
+    // Break the king only when the mate happens in front of the player: a board opened on a
+    // finished game, or a player who prefers reduced motion, gets the rubble straight away.
+    effect((onCleanup) => {
+      const mated = this.matedSquare();
+      const live = this.shown && !reducedMotion();
+      this.shown = true;
+      untracked(() => this.breaking.set(mated !== null && live));
+      if (mated === null || !live) return;
+      const crack = setTimeout(() => this.sound.play('shatter'), BURST_MS);
+      const settled = setTimeout(() => this.breaking.set(false), BREAK_MS);
+      onCleanup(() => {
+        clearTimeout(crack);
+        clearTimeout(settled);
+      });
     });
     // A side that may no longer move (flag fall, resign, lock) keeps neither a selection nor an
     // open promotion picker.

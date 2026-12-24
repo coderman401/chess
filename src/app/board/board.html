@@ -48,15 +48,25 @@
               class="unit"
               [attr.data-unit]="c.square"
               [class.dragging]="drag()?.from === c.square"
+              [class.broken]="c.square === matedSquare()"
               [style.transform]="dragTransform(c.square)"
             >
               <span class="shadow" [class.top]="isRotated(p)"></span>
-              <span
-                class="piece art"
-                [attr.data-piece]="p"
-                [class.rotated]="isRotated(p)"
-                [innerHTML]="svg[p]"
-              ></span>
+              @if (c.square === matedSquare()) {
+                <chess-broken-king
+                  class="art"
+                  [class.rotated]="isRotated(p)"
+                  [color]="p[0] === 'w' ? 'w' : 'b'"
+                  [breaking]="breaking()"
+                />
+              } @else {
+                <span
+                  class="piece art"
+                  [attr.data-piece]="p"
+                  [class.rotated]="isRotated(p)"
+                  [innerHTML]="svg[p]"
+                ></span>
+              }
             </div>
           }
         </div>

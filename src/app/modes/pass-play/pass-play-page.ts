@@ -99,6 +99,10 @@ export class PassPlayPage {
     this.rev();
     return this.game.inCheck() ? this.game.kingSquare(this.game.turn()) : null;
   });
+  /** Where the king fell: set only when the game ended by checkmate. */
+  protected readonly matedSquare = computed(() =>
+    this.result()?.reason === 'checkmate' ? this.checkSquare() : null,
+  );
   protected readonly clocks = computed(() => {
     this.rev();
     this.now();
