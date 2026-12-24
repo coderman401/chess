@@ -290,7 +290,7 @@ describe('OnlinePage', () => {
     expect(board().interactive()).toEqual([]);
     await set({ turn: 'b', fen: AFTER_E4, moves: [{ san: 'e4', from: 'e2', to: 'e4' }] });
     expect(board().interactive()).toEqual(['b']);
-    expect(played).toContain('move');
+    expect(played).toContain('move-white');
     await set({ status: 'finished', result: { winner: 'w', reason: 'resigned' } });
     expect(board().interactive()).toEqual([]);
   });
@@ -339,7 +339,7 @@ describe('OnlinePage', () => {
     await settle();
     await set({ fen: AFTER_E4, turn: 'b', moves: [{ san: 'e4', from: 'e2', to: 'e4' }] });
     expect(board().fen()).toBe(AFTER_E4);
-    expect(board().lastMove()).toEqual({ from: 'e2', to: 'e4', san: 'e4' });
+    expect(board().lastMove()).toEqual({ from: 'e2', to: 'e4', san: 'e4', color: 'w' });
   });
 
   it('counts down an away opponent on their turn and claims the win at 60 s', async () => {
@@ -467,6 +467,28 @@ describe('OnlinePage', () => {
     await settle();
     await click('flip');
     expect(board().orientation()).toBe('b');
+  });
+
+  it('breaks the mated king, but not one whose player resigned while in check', async () => {
+    const MATE = 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3';
+    await create();
+    sock.enter(state(), 'w');
+    await settle();
+    await set({
+      fen: MATE,
+      moves: [
+        { san: 'f3', from: 'f2', to: 'f3' },
+        { san: 'e5', from: 'e7', to: 'e5' },
+        { san: 'g4', from: 'g2', to: 'g4' },
+        { san: 'Qh4#', from: 'd8', to: 'h4' },
+      ],
+      status: 'finished',
+      result: { winner: 'b', reason: 'checkmate' },
+    });
+    expect(el.querySelector('[data-square="e1"] chess-broken-king.breaking')).not.toBeNull();
+    await set({ result: { winner: 'b', reason: 'resigned' } });
+    expect(board().checkSquare()).toBe('e1');
+    expect(el.querySelector('chess-broken-king')).toBeNull();
   });
 
   describe('after the game ends', () => {

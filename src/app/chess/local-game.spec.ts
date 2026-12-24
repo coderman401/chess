@@ -19,8 +19,8 @@ describe('LocalGame', () => {
     expect(g.turn()).toBe('b');
     expect(g.move({ from: 'e2', to: 'e5' })).toBeNull();
     expect(g.move({ from: 'zz', to: 'e5' })).toBeNull();
-    expect(g.history()).toEqual([{ san: 'e4', from: 'e2', to: 'e4' }]);
-    expect(g.lastMove()).toEqual({ san: 'e4', from: 'e2', to: 'e4' });
+    expect(g.history()).toEqual([{ san: 'e4', from: 'e2', to: 'e4', color: 'w' }]);
+    expect(g.lastMove()).toEqual({ san: 'e4', from: 'e2', to: 'e4', color: 'w' });
   });
 
   it('lastMove is null with no moves', () => {

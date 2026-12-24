@@ -201,6 +201,10 @@ export class OnlinePage {
     const g = this.game();
     return g?.inCheck() ? g.kingSquare(g.turn()) : null;
   });
+  /** Where the king fell: set only when the game ended by checkmate. */
+  protected readonly matedSquare = computed(() =>
+    this.result()?.reason === 'checkmate' ? this.checkSquare() : null,
+  );
   protected readonly legalTargets = computed(() => {
     const g = this.game();
     return (square: string) => g?.legalTargets(square) ?? [];
@@ -314,7 +318,8 @@ export class OnlinePage {
       this.sound.play(w === null ? 'draw' : w === this.me() ? 'win' : 'lose');
       if (w === this.me()) this.confetti.update((n) => n + 1);
     } else if (r.moves.length > prev.moves.length) {
-      this.sound.play(moveSound(r.moves[r.moves.length - 1].san));
+      const last = this.game()?.lastMove();
+      if (last) this.sound.play(moveSound(last));
     }
     if (r.drawOffer === this.opp() && prev.drawOffer !== r.drawOffer) this.sound.play('tap');
   }

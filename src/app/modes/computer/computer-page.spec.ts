@@ -143,7 +143,7 @@ describe('ComputerPage', () => {
     expect(board().lastMove()).toMatchObject({ from: 'e7', to: 'e5' });
     expect(board().interactive()).toEqual(['w']);
     expect(el.querySelector('chess-move-list')?.textContent).toContain('e5');
-    expect(played).toEqual(['move', 'move']);
+    expect(played).toEqual(['move-white', 'move-black']);
   });
 
   it('holds an instant reply back briefly, and still drops it on Undo', async () => {
@@ -358,6 +358,8 @@ describe('ComputerPage', () => {
 
     expect(engine.bestMove).toHaveBeenCalledTimes(3);
     expect(played).toEqual(['win']);
+    expect(board().matedSquare()).toBe('e8');
+    expect(el.querySelector('[data-square="e8"] chess-broken-king')).not.toBeNull();
     expect(el.textContent).toContain('You won!');
     expect(el.textContent).toContain('Checkmate');
     expect(el.querySelectorAll('chess-confetti .piece').length).toBeGreaterThan(0);
@@ -370,11 +372,13 @@ describe('ComputerPage', () => {
     await settle();
     expect(el.querySelector('chess-result-toast .toast')).not.toBeNull();
     expect(board().fen()).not.toBe(START);
+    expect(played).toEqual(['win', 'shatter']); // the king has broken by now
     // ... and a new game starts by itself, with no confirm and the same level.
     await vi.advanceTimersByTimeAsync(200);
     await settle();
     expect(openConfirm).not.toHaveBeenCalled();
     expect(board().fen()).toBe(START);
+    expect(el.querySelector('chess-broken-king')).toBeNull();
     expect(el.querySelector('chess-result-toast .toast')).toBeNull();
     expect(board().interactive()).toEqual(['w']);
   });

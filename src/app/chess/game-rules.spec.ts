@@ -3,15 +3,20 @@ import { flagResult, hasMatingMaterial, moveSound, parseGameResult } from './gam
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 describe('game rules', () => {
-  it('classifies a move sound from its SAN', () => {
-    expect(moveSound('e4')).toBe('move');
-    expect(moveSound('Nxe5')).toBe('capture');
-    expect(moveSound('O-O')).toBe('castle');
-    expect(moveSound('O-O-O')).toBe('castle');
-    expect(moveSound('Qh5+')).toBe('check');
-    expect(moveSound('Qxf7#')).toBe('check');
-    expect(moveSound('exd8=Q+')).toBe('check');
-    expect(moveSound('O-O+')).toBe('check');
+  it('picks the sound of a move', () => {
+    expect(moveSound({ san: 'e4', color: 'w' })).toBe('move-white');
+    expect(moveSound({ san: 'e5', color: 'b' })).toBe('move-black');
+    expect(moveSound({ san: 'O-O', color: 'w' })).toBe('castle');
+    expect(moveSound({ san: 'O-O-O', color: 'b' })).toBe('castle');
+    expect(moveSound({ san: 'Qh5+', color: 'w' })).toBe('check');
+    expect(moveSound({ san: 'O-O+', color: 'w' })).toBe('check');
+  });
+
+  it('taking a piece always sounds like it, even with check, and a queen has her own sound', () => {
+    expect(moveSound({ san: 'Nxe5', color: 'w', captured: 'p' })).toBe('capture');
+    expect(moveSound({ san: 'Bxf7+', color: 'w', captured: 'p' })).toBe('capture');
+    expect(moveSound({ san: 'Nxd8', color: 'w', captured: 'q' })).toBe('capture-queen');
+    expect(moveSound({ san: 'exd8=Q+', color: 'w', captured: 'q' })).toBe('capture-queen');
   });
 
   it('knows which side can still mate', () => {

@@ -15,6 +15,8 @@ import {
 } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Color, MoveInput } from '../chess/types';
+import { SoundService } from '../shared/sound.service';
+import { BREAK_MS, BrokenKingComponent, BURST_MS } from './broken-king';
 import { cellOf, squareAt } from './geometry';
 import { PIECE_NAMES, PIECE_SVG, PieceKey } from './pieces';
 import { Promotion, PromotionPickerComponent } from './promotion-picker';
@@ -49,6 +51,12 @@ interface Ghost {
   col: number;
 }
 
+interface Hit {
+  id: number;
+  row: number;
+  col: number;
+}
+
 /** Piece placement of a FEN as square → piece key. */
 export function parsePlacement(fen: string): Map<string, PieceKey> {
   const board = new Map<string, PieceKey>();
@@ -79,7 +87,7 @@ function reducedMotion(): boolean {
 @Component({
   selector: 'chess-board',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PromotionPickerComponent],
+  imports: [BrokenKingComponent, PromotionPickerComponent],
   templateUrl: './board.html',
   styleUrl: './board.scss',
 })
@@ -92,6 +100,8 @@ export class BoardComponent {
   /** Only used to animate the move; the board no longer tints it. */
   readonly lastMove = input<{ from: string; to: string } | null>(null);
   readonly checkSquare = input<string | null>(null);
+  /** The checkmated king's square: the king there breaks apart and stays in pieces. */
+  readonly matedSquare = input<string | null>(null);
   /**
    * Pass & play: draw the pieces of the side at the top rotated 180°. Their shadow layer is not
    * rotated; it moves to the top edge of the square, where the rotated piece's base is.
@@ -104,6 +114,7 @@ export class BoardComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly gridRef = viewChild.required<ElementRef<HTMLElement>>('grid');
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly sound = inject(SoundService);
 
   /** Static, trusted markup (Angular's sanitizer would strip <svg>). */
   protected readonly svg = Object.fromEntries(
@@ -116,6 +127,7 @@ export class BoardComponent {
   protected readonly rows = computed<BoardCell[][]>(() => {
     const board = this.board();
     const o = this.orientation();
+    const mated = this.matedSquare();
     return Array.from({ length: 8 }, (_, row) =>
       Array.from({ length: 8 }, (_, col) => {
         const square = squareAt(row, col, o);
@@ -129,7 +141,8 @@ export class BoardComponent {
           piece,
           light: (fileIdx + rankNum) % 2 === 1,
           label: piece
-            ? `${square}, ${piece[0] === 'w' ? 'white' : 'black'} ${PIECE_NAMES[piece[1].toLowerCase()]}`
+            ? `${square}, ${piece[0] === 'w' ? 'white' : 'black'} ${PIECE_NAMES[piece[1].toLowerCase()]}` +
+              (square === mated ? ', checkmated' : '')
             : square,
           file: row === 7 ? square[0] : null,
           rank: col === 0 ? square[1] : null,
@@ -148,6 +161,10 @@ export class BoardComponent {
   } | null>(null);
   protected readonly promotion = signal<{ from: string; to: string; color: Color } | null>(null);
   protected readonly ghosts = signal<Ghost[]>([]);
+  /** Squares where a piece was just taken, lit up for a moment. */
+  protected readonly hits = signal<Hit[]>([]);
+  /** The mated king is breaking apart right now (afterwards it just lies there). */
+  protected readonly breaking = signal(false);
 
   protected readonly targets = computed(() => {
     const sel = this.selected();
@@ -169,12 +186,28 @@ export class BoardComponent {
   private draggedMove: { from: string; to: string } | null = null;
   private prevBoard: Map<string, PieceKey> | null = null;
   private ghostId = 0;
+  private shown = false; // the board has been on screen before this change
 
   constructor() {
     // Whenever the position changes: drop the selection, close the picker, animate what moved.
     effect(() => {
       const board = this.board();
       untracked(() => this.onPositionChange(board));
+    });
+    // Break the king only when the mate happens in front of the player: a board opened on a
+    // finished game, or a player who prefers reduced motion, gets the rubble straight away.
+    effect((onCleanup) => {
+      const mated = this.matedSquare();
+      const live = this.shown && !reducedMotion();
+      this.shown = true;
+      untracked(() => this.breaking.set(mated !== null && live));
+      if (mated === null || !live) return;
+      const crack = setTimeout(() => this.sound.play('shatter'), BURST_MS);
+      const settled = setTimeout(() => this.breaking.set(false), BREAK_MS);
+      onCleanup(() => {
+        clearTimeout(crack);
+        clearTimeout(settled);
+      });
     });
     // A side that may no longer move (flag fall, resign, lock) keeps neither a selection nor an
     // open promotion picker.
@@ -215,12 +248,16 @@ export class BoardComponent {
     return d && d.from === square ? `translate(${d.dx}px, ${d.dy}px)` : null;
   }
 
-  protected ghostStyle(g: Ghost) {
+  protected ghostStyle(g: Ghost | Hit) {
     return { left: `${g.col * 12.5}%`, top: `${g.row * 12.5}%` };
   }
 
   protected dropGhost(id: number): void {
     this.ghosts.update((gs) => gs.filter((g) => g.id !== id));
+  }
+
+  protected dropHit(id: number): void {
+    this.hits.update((hs) => hs.filter((h) => h.id !== id));
   }
 
   /** Focused square for the roving tabindex: last keyboard position, else the selection, else a1/h8 corner. */
@@ -399,11 +436,12 @@ export class BoardComponent {
     this.press = null;
     this.drag.set(null);
     this.ghosts.set([]);
+    this.hits.set([]);
     const prev = this.prevBoard;
     this.prevBoard = board;
     const dragged = this.draggedMove;
     this.draggedMove = null;
-    if (!prev || reducedMotion()) return;
+    if (!prev) return;
 
     const removed: string[] = [];
     const added: string[] = [];
@@ -427,6 +465,11 @@ export class BoardComponent {
     }
     const o = this.orientation();
     const captured = removed.filter((sq) => !used.has(sq));
+    // Fewer pieces than before: these were taken, not taken back by an undo.
+    if (board.size < prev.size) {
+      this.hits.set(captured.map((sq) => ({ id: ++this.ghostId, ...cellOf(sq, o) })));
+    }
+    if (reducedMotion()) return; // the light above only fades; nothing else moves
     this.ghosts.set(
       captured.map((sq) => ({ id: ++this.ghostId, piece: prev.get(sq)!, ...cellOf(sq, o) })),
     );

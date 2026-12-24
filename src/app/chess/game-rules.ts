@@ -1,14 +1,15 @@
 import type { SoundCue } from '../shared/sound.service';
+import { HistoryEntry } from './local-game';
 import { Color, GameResult, ResultReason } from './types';
 
 /** Mode-agnostic chess helpers shared by the local modes (no Angular). */
 
-/** The sound for a move, from its SAN: check beats capture beats castle. */
-export function moveSound(san: string): SoundCue {
-  if (/[+#]/.test(san)) return 'check';
-  if (san.includes('x')) return 'capture';
-  if (san.startsWith('O-O')) return 'castle';
-  return 'move';
+/** The sound for a move: taking a piece beats check beats castling; each side has its own move. */
+export function moveSound(m: Pick<HistoryEntry, 'san' | 'color' | 'captured'>): SoundCue {
+  if (m.captured) return m.captured === 'q' ? 'capture-queen' : 'capture';
+  if (/[+#]/.test(m.san)) return 'check';
+  if (m.san.startsWith('O-O')) return 'castle';
+  return m.color === 'w' ? 'move-white' : 'move-black';
 }
 
 /** Whether `color` still has material that could mate (a pawn, rook, queen, or two minors). */

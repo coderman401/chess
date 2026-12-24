@@ -99,6 +99,10 @@ export class PassPlayPage {
     this.rev();
     return this.game.inCheck() ? this.game.kingSquare(this.game.turn()) : null;
   });
+  /** Where the king fell: set only when the game ended by checkmate. */
+  protected readonly matedSquare = computed(() =>
+    this.result()?.reason === 'checkmate' ? this.checkSquare() : null,
+  );
   protected readonly clocks = computed(() => {
     this.rev();
     this.now();
@@ -155,7 +159,7 @@ export class PassPlayPage {
       this.clock.start(this.game.turn()); // banks the mover's time; from White's first move on
       this.running.set(true);
     }
-    this.sound.play(moveSound(r.san));
+    this.sound.play(moveSound(this.game.lastMove()!));
     this.save();
   }
 
