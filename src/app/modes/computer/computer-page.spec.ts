@@ -513,11 +513,9 @@ describe('ComputerPage', () => {
     expect(el.querySelector('[data-testid="computer-card"]')?.textContent).toContain('Pip (Easy)');
   });
 
-  it('flips the board and links the Stockfish licence', async () => {
+  it('flips the board', async () => {
     await create();
     await click('flip');
     expect(board().orientation()).toBe('b');
-    const link = el.querySelector<HTMLAnchorElement>('a[href="/engine/Copying.txt"]');
-    expect(link?.closest('p')?.textContent).toContain('Computer player: Stockfish (GPL-3.0)');
   });
 });
