@@ -4,8 +4,7 @@
   display: block;
 }
 
-// Keep the board, both cards and the credits within one desktop screen.
-@include game.game-layout($reserve: 300px);
+@include game.game-layout($reserve: 280px);
 
 .computer,
 .human.top {
@@ -18,9 +17,6 @@
 .engine-alert {
   order: -1;
 }
-.credits {
-  order: 4;
-}
 
 .alert-body {
   display: flex;
@@ -28,19 +24,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-}
-
-.credits {
-  margin: 0;
-  text-align: center;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 700;
-
-  a {
-    color: inherit;
-    text-underline-offset: 2px;
-  }
 }
 
 .note {

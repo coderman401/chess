@@ -66,6 +66,19 @@ describe('App shell', () => {
     expect(link.rel).toContain('noopener');
   });
 
+  it('links the Stockfish licence from the footer', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'footer [data-testid="licences-link"]',
+    )!;
+    expect(link.textContent?.trim()).toBe('Licences');
+    expect(link.getAttribute('href')).toBe('/engine/Copying.txt');
+    expect(link.title).toContain('Stockfish');
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toContain('noopener');
+  });
+
   it('shows the title and the three mode switches on a phone or tablet', async () => {
     onDevice(true);
     const fixture = TestBed.createComponent(App);
