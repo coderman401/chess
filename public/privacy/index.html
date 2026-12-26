@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <script>
+      // The theme picked in the game; the same as in src/index.html.
+      (function () {
+        var t = 'light';
+        try {
+          var s = localStorage.getItem('chess-theme');
+          if (s === 'light' || s === 'dark') t = s;
+          else if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)
+            t = 'dark';
+        } catch (e) {}
+        document.documentElement.setAttribute('data-theme', t);
+      })();
+    </script>
+    <title>Privacy policy | Chess</title>
+    <meta
+      name="description"
+      content="What the Chess app and website store, what they send, and how to remove it."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@500;800&display=swap"
+    />
+    <style>
+      :root {
+        --bg: #ffffff;
+        --ink: #4b4b4b;
+        --link: #007888;
+        --line: #e5e5e5;
+        color-scheme: light;
+      }
+      [data-theme='dark'] {
+        --bg: #131f24;
+        --ink: #dce6ea;
+        --link: #4dd0e1;
+        --line: #37464f;
+        color-scheme: dark;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 68ch;
+        padding: 24px 20px 64px;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          500 17px/1.6 Nunito,
+          ui-rounded,
+          system-ui,
+          sans-serif;
+        overflow-wrap: break-word;
+      }
+      html {
+        background: var(--bg);
+      }
+      h1,
+      h2,
+      .home {
+        font-family: Fredoka, Nunito, ui-rounded, system-ui, sans-serif;
+        line-height: 1.25;
+        text-wrap: balance;
+      }
+      h1 {
+        font-size: 34px;
+        font-weight: 700;
+        margin: 24px 0 4px;
+      }
+      h2 {
+        font-size: 22px;
+        font-weight: 600;
+        margin: 36px 0 8px;
+      }
+      p,
+      ul {
+        margin: 0 0 12px;
+      }
+      ul {
+        padding-left: 22px;
+      }
+      li {
+        margin-bottom: 6px;
+      }
+      a {
+        color: var(--link);
+      }
+      a:focus-visible {
+        outline: 2px solid var(--link);
+        outline-offset: 3px;
+        border-radius: 4px;
+      }
+      .home {
+        font-size: 22px;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      footer {
+        margin-top: 40px;
+        padding-top: 16px;
+        border-top: 2px solid var(--line);
+      }
+    </style>
+  </head>
+  <body>
+    <header><a class="home" href="/">Chess</a></header>
+    <main>
+      <h1>Privacy policy</h1>
+      <p>Last updated: 26 December 2026</p>
+
+      <p>
+        This policy covers the Chess app for Android and iOS (<b>in.kishanpanchal.chess</b>) and
+        this website. Both are made by Kishan Panchal (Coderman401), “we” below.
+      </p>
+      <p>
+        <b>In short:</b> there are no accounts, no ads and no analytics. Your games stay on your
+        device unless you play online. We don’t sell your data.
+      </p>
+
+      <h2>What stays on your device</h2>
+      <p>
+        Your saved games, wins and losses, the name you play under, and settings such as sound and
+        theme are kept on your device. We can’t see them. If your phone makes backups, with Google
+        or iCloud for example, they may be part of your own backup.
+      </p>
+
+      <h2>When you play online</h2>
+      <p>To connect you with a friend, these are sent to our game server:</p>
+      <ul>
+        <li>the name you type, which doesn’t have to be your real one</li>
+        <li>a random player ID, which holds your seat if the connection drops</li>
+        <li>the room code, your moves, the clocks and the score</li>
+      </ul>
+      <p>
+        The other player sees your name, your moves, the score and whether you are connected. Anyone
+        you give the room code to can join the room while it has a free seat.
+      </p>
+      <p>
+        The server deletes a room, with everything above in it, at most 6 hours after it was last
+        used.
+      </p>
+
+      <h2>Notifications in the app</h2>
+      <p>
+        Notifications are off until you allow them. If you do, Google’s Firebase Cloud Messaging
+        gives your copy of the app an installation ID and a push token, so that messages can reach
+        it. On iPhones the messages also pass through Apple. Firebase also receives technical
+        details such as the app version, the phone model and the system version.
+      </p>
+      <p>
+        You can turn notifications off under Settings in the app at any time, which deletes the push
+        token. How long Google keeps the rest is described in
+        <a href="https://firebase.google.com/support/privacy">Privacy and Security in Firebase</a>.
+      </p>
+
+      <h2>Companies that process data for us</h2>
+      <p>
+        As with any internet service, the companies that run our servers receive your IP address
+        when your device connects, and may keep it in logs for a limited time to run and protect the
+        service.
+      </p>
+      <ul>
+        <li>
+          <b>Vercel</b> runs the game server for online play (<a
+            href="https://vercel.com/legal/privacy-policy"
+            >Vercel’s privacy policy</a
+          >).
+        </li>
+        <li>
+          <b>Google</b> hosts this website, supplies its fonts and icons, and delivers the app’s
+          notifications (<a href="https://policies.google.com/privacy">Google’s privacy policy</a>).
+        </li>
+        <li>
+          <b>Apple</b> delivers notifications to iPhones (<a
+            href="https://www.apple.com/legal/privacy/"
+            >Apple’s privacy policy</a
+          >).
+        </li>
+      </ul>
+      <p>
+        We share data with nobody else, unless the law requires it. These companies may process data
+        in countries other than yours.
+      </p>
+
+      <h2>Security</h2>
+      <p>Everything the app and the website send travels over encrypted connections (HTTPS).</p>
+
+      <h2>Deleting your data</h2>
+      <ul>
+        <li>
+          <b>On your device:</b> uninstall the app or clear its data in your phone’s settings. For
+          the website, clear the site’s data in your browser.
+        </li>
+        <li><b>Online games:</b> these are deleted by themselves, as described above.</li>
+        <li><b>Notifications:</b> turn them off in the app’s settings.</li>
+      </ul>
+      <p>
+        You can also ask us what we hold about you, or ask us to delete it. We have no accounts, so
+        we may not be able to tell which data is yours.
+      </p>
+
+      <h2>Children</h2>
+      <p>
+        We don’t ask for anyone’s age or contact details, and we don’t knowingly collect more from
+        children than what is described here. Children should play online under a nickname.
+      </p>
+
+      <h2>Changes</h2>
+      <p>
+        If this policy changes, the new version will be on this page with a new date at the top.
+      </p>
+
+      <h2 id="contact">Contact</h2>
+      <p>
+        Questions about this policy or your data:
+        <a href="mailto:kishanjpanchal12@gmail.com">kishanjpanchal12@gmail.com</a>
+      </p>
+    </main>
+    <footer><a href="/">Back to the game</a></footer>
+  </body>
+</html>

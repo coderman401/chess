@@ -79,6 +79,16 @@ describe('App shell', () => {
     expect(link.rel).toContain('noopener');
   });
 
+  it('links the privacy policy from the footer', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'footer [data-testid="privacy-link"]',
+    )!;
+    expect(link.textContent?.trim()).toBe('Privacy policy');
+    expect(link.getAttribute('href')).toBe('/privacy/');
+  });
+
   it('shows the title and the three mode switches on a phone or tablet', async () => {
     onDevice(true);
     const fixture = TestBed.createComponent(App);
