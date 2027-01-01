@@ -1,7 +1,5 @@
-import { Chess } from 'chess.js';
-import { Color, GameResult, MoveInput, PieceType } from './types';
-
-const VALUES: Record<PieceType, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+import { Chess, Move } from 'chess.js';
+import { Color, GameResult, MoveInput, PIECE_POINTS, PieceType } from './types';
 
 export interface HistoryEntry {
   san: string;
@@ -10,6 +8,27 @@ export interface HistoryEntry {
   color: Color;
   /** The piece this move took, if any (also en passant). */
   captured?: PieceType;
+  /** It took a pawn that stood beside it, not on `to`. */
+  enPassant?: true;
+  promotion?: MoveInput['promotion'];
+}
+
+/** What was played, without what it did. */
+export function inputOf(m: MoveInput): MoveInput {
+  return { from: m.from, to: m.to, ...(m.promotion && { promotion: m.promotion }) };
+}
+
+/** A chess.js move as the history has it. */
+export function entryOf(m: Move): HistoryEntry {
+  return {
+    san: m.san,
+    from: m.from,
+    to: m.to,
+    color: m.color,
+    ...(m.captured && { captured: m.captured }),
+    ...(m.isEnPassant() && { enPassant: true as const }),
+    ...(m.promotion && { promotion: m.promotion as MoveInput['promotion'] }),
+  };
 }
 
 /** Local (pass & play / vs computer) game state, backed by chess.js. No Angular dependency. */
@@ -58,13 +77,7 @@ export class LocalGame {
   }
 
   history(): HistoryEntry[] {
-    return this.chess.history({ verbose: true }).map((m) => ({
-      san: m.san,
-      from: m.from,
-      to: m.to,
-      color: m.color,
-      ...(m.captured && { captured: m.captured }),
-    }));
+    return this.chess.history({ verbose: true }).map(entryOf);
   }
 
   lastMove(): HistoryEntry | null {
@@ -109,18 +122,12 @@ export class LocalGame {
   /** White minus black material, from captures (1/3/3/5/9). */
   materialDiff(): number {
     const c = this.captured();
-    const sum = (a: PieceType[]) => a.reduce((s, p) => s + VALUES[p], 0);
+    const sum = (a: PieceType[]) => a.reduce((s, p) => s + PIECE_POINTS[p], 0);
     return sum(c.w) - sum(c.b);
   }
 
   toJSON(): { moves: MoveInput[] } {
-    return {
-      moves: this.chess.history({ verbose: true }).map((m) => {
-        const mv: MoveInput = { from: m.from, to: m.to };
-        if (m.promotion) mv.promotion = m.promotion as MoveInput['promotion'];
-        return mv;
-      }),
-    };
+    return { moves: this.history().map(inputOf) };
   }
 
   static fromJSON(data: unknown): LocalGame {
