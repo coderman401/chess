@@ -81,7 +81,7 @@ export function describeResult(result: GameResult, perspective: Color | null): R
   }
 }
 
-const TONE_ICON: Record<ResultTone, string> = {
+export const TONE_ICON: Record<ResultTone, string> = {
   win: 'emoji_events',
   lose: 'close',
   draw: 'drag_handle',

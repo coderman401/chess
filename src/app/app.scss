@@ -30,6 +30,7 @@
 }
 
 .tools {
+  grid-column: -2 / -1; // also when the modes are hidden
   display: flex;
   justify-content: flex-end;
   gap: 8px;

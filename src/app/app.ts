@@ -6,6 +6,7 @@ import { ButtonToggleComponent, ButtonToggleGroupComponent } from '@thehoperitua
 import { IconComponent } from '@thehoperitual/ui/icon';
 import { filter } from 'rxjs';
 import { DeviceService } from './shared/device';
+import { FocusMode } from './shared/focus-mode';
 import { SoundService } from './shared/sound.service';
 
 type Theme = 'light' | 'dark';
@@ -54,6 +55,8 @@ export class App {
     : MODES.filter((m) => m.path !== 'pass-and-play');
   protected readonly mode = signal<string>(this.modeFromUrl(this.router.url));
   protected readonly theme = signal<Theme>(readStoredTheme());
+  /** In a review the modes are hidden. */
+  protected readonly focused = inject(FocusMode).on.asReadonly();
   private readonly sound = inject(SoundService);
   protected readonly soundOn = this.sound.enabled;
 

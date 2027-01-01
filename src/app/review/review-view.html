@@ -1,0 +1,111 @@
+@let s = session();
+<div class="layout">
+  <section class="play" aria-label="Board">
+    <chess-player-card
+      class="pip"
+      name="Pip"
+      [color]="s.player === 'w' ? 'b' : 'w'"
+      [captured]="s.game().captured()[s.player === 'w' ? 'b' : 'w']"
+    />
+    <kin-card variant="elevated" class="board-card">
+      @for (key of [boardKey()]; track key) {
+        <chess-board
+          [fen]="s.game().fen()"
+          [orientation]="s.player"
+          [interactive]="s.interactive()"
+          [legalTargets]="legalTargets()"
+          [lastMove]="s.game().lastMove()"
+          [checkSquare]="checkSquare()"
+          [matedSquare]="matedSquare()"
+          [arrows]="s.arrows()"
+          (move)="s.tryMove($event)"
+        />
+      }
+    </kin-card>
+    <chess-player-card
+      class="you"
+      name="You"
+      [color]="s.player"
+      [captured]="s.game().captured()[s.player]"
+    />
+  </section>
+
+  <aside class="side" aria-label="Game review" [class.stepping]="s.stage() === 'game'">
+    <div class="head">
+      <button
+        kinButton
+        type="button"
+        size="sm"
+        variant="outlined"
+        color="neutral"
+        aria-label="Close the review"
+        data-testid="close-review"
+        (click)="leave.emit()"
+      >
+        <kin-icon btn-icon-left>arrow_back</kin-icon>
+      </button>
+      <h2 #heading class="display" tabindex="-1">Game review</h2>
+      @if (where(); as text) {
+        <span class="where" data-testid="where">{{ text }}</span>
+      }
+    </div>
+
+    <kin-card variant="elevated" [class]="'panel words ' + tone()">
+      <div role="status" data-testid="words">
+        <h3 class="display" [class]="words().tone ?? ''">
+          @if (words().icon; as icon) {
+            <kin-icon aria-hidden="true">{{ icon }}</kin-icon>
+          }
+          {{ words().title }}
+        </h3>
+        <p>
+          {{ words().text }}
+          @if (words().ask; as ask) {
+            <b>{{ ask }}</b>
+          }
+        </p>
+      </div>
+      @if (s.stage() === 'game') {
+        <chess-review-moves
+          [moves]="s.moves"
+          [moments]="s.moments()"
+          [ply]="s.ply()"
+          (pick)="s.showGame($event)"
+        />
+      }
+      @if (s.stage() === 'loading') {
+        <kin-progress-bar [value]="s.progress() * 100" label="Review progress" />
+      }
+      @if (counts().length) {
+        <ul class="counts">
+          @for (c of counts(); track c.kind) {
+            <li>
+              <span [class]="'count ' + c.kind">
+                <kin-icon aria-hidden="true">{{ c.icon }}</kin-icon>
+                <b>{{ c.count }}</b>
+              </span>
+              {{ c.label }}
+            </li>
+          }
+        </ul>
+      }
+    </kin-card>
+
+    <div class="buttons">
+      @for (a of actions(); track a.label) {
+        <button
+          kinButton
+          type="button"
+          size="sm"
+          [variant]="a.primary ? 'raised' : 'outlined'"
+          [color]="a.primary ? 'primary' : 'neutral'"
+          [class.wide]="a.wide"
+          [disabled]="a.disabled ?? false"
+          (click)="act(a)"
+        >
+          <kin-icon btn-icon-left>{{ a.icon }}</kin-icon> {{ a.label }}
+        </button>
+      }
+    </div>
+  </aside>
+</div>

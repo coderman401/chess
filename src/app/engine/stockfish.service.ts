@@ -2,6 +2,7 @@ import { inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { Chess } from 'chess.js';
 import { Difficulty, MoveInput } from '../chess/types';
 import { DIFFICULTIES, EASY_RANDOM_CHANCE } from './difficulty';
+import { EngineLine, parseInfo, parseMove } from './uci';
 
 export type EngineStatus = 'idle' | 'loading' | 'ready' | 'thinking' | 'error';
 
@@ -18,6 +19,8 @@ export const STOCKFISH_RANDOM = new InjectionToken<() => number>('STOCKFISH_RAND
 
 const LOAD_TIMEOUT_MS = 15_000;
 const SEARCH_MARGIN_MS = 10_000;
+/** Deep enough to see what a person could have seen, and most positions get there in time. */
+const ANALYSIS_DEPTH = 14;
 
 /** Time the engine is expected to need for a `go` command (depth searches assumed to take <= 2 s). */
 function searchBudgetMs(go: string): number {
@@ -25,9 +28,25 @@ function searchBudgetMs(go: string): number {
   return m ? Number(m[1]) : 2000;
 }
 
-interface Pending {
-  id: number;
-  resolve: (m: MoveInput | null) => void;
+interface Answer {
+  best: MoveInput | null;
+  /** Best first; empty unless more than one was asked for. */
+  lines: EngineLine[];
+}
+
+interface Search {
+  fen: string;
+  /** `setoption` lines and the `go` command. */
+  uci: string[];
+  go: string;
+  /** How many ways to play on are wanted; with one, only the move counts. */
+  lines: number;
+}
+
+interface Pending extends Search {
+  /** The latest line of each rank. */
+  found: Map<number, EngineLine>;
+  resolve: (a: Answer | null) => void;
   reject: (e: unknown) => void;
   goSent: boolean;
 }
@@ -44,10 +63,11 @@ export class StockfishService {
   private ready: Promise<void> | null = null;
   private waiters: { match: string; resolve: () => void }[] = [];
   private failReady: ((e: unknown) => void) | null = null;
-  private searchId = 0;
   private pending: Pending | null = null;
   /** Number of `bestmove` lines still owed by searches that were cancelled after `go`. */
   private stale = 0;
+  /** How many lines of play the worker has been told to look for. */
+  private multiPv = 1;
   private readyFlag = false;
   private loadTimer: ReturnType<typeof setTimeout> | undefined;
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -70,11 +90,31 @@ export class StockfishService {
         return Promise.reject(e);
       }
     }
+    return this.search({ fen, uci: cfg.uci, go: cfg.go, lines: 1 }).then((a) => a?.best ?? null);
+  }
+
+  /**
+   * The two best ways to play on from `fen` at full strength, the best one first; only one when
+   * there is a single legal move. Null when it is cancelled; rejects when the engine fails.
+   */
+  async analyse(fen: string, timeMs: number): Promise<EngineLine[] | null> {
+    if (this._status() === 'error') this.retry();
+    this.cancel();
+    const answer = await this.search({
+      fen,
+      uci: DIFFICULTIES.expert.uci,
+      go: `go depth ${ANALYSIS_DEPTH} movetime ${timeMs}`,
+      lines: 2,
+    });
+    if (answer && !answer.lines.length) throw new Error('The engine gave no line of play');
+    return answer && answer.lines;
+  }
+
+  private search(search: Search): Promise<Answer | null> {
     this._status.set(this.readyFlag ? 'thinking' : 'loading');
 
-    const id = ++this.searchId;
-    return new Promise<MoveInput | null>((resolve, reject) => {
-      const p: Pending = { id, resolve, reject, goSent: false };
+    return new Promise<Answer | null>((resolve, reject) => {
+      const p: Pending = { ...search, found: new Map(), resolve, reject, goSent: false };
       this.pending = p;
       let ready: Promise<void>;
       try {
@@ -86,14 +126,16 @@ export class StockfishService {
       ready.then(
         () => {
           if (this.pending !== p || !this.worker) return; // cancelled meanwhile
-          this.send('position fen ' + fen);
-          cfg.uci.forEach((l) => this.send(l));
-          this.send(cfg.go);
+          if (this.multiPv !== p.lines) this.send(`setoption name MultiPV value ${p.lines}`);
+          this.multiPv = p.lines;
+          this.send('position fen ' + p.fen);
+          p.uci.forEach((l) => this.send(l));
+          this.send(p.go);
           p.goSent = true;
           this._status.set('thinking');
           this.searchTimer = setTimeout(
             () => this.fail(new Error('Engine search timed out')),
-            searchBudgetMs(cfg.go) + SEARCH_MARGIN_MS,
+            searchBudgetMs(p.go) + SEARCH_MARGIN_MS,
           );
         },
         () => {
@@ -108,14 +150,14 @@ export class StockfishService {
     const p = this.pending;
     if (!p) return;
     this.pending = null;
-    this.searchId++;
     this.clearSearchTimer();
     if (p.goSent) {
       this.stale++;
       this.send('stop');
     }
     p.resolve(null);
-    if (this._status() !== 'error') this._status.set(this.worker ? (this.readyFlag ? 'ready' : 'loading') : 'idle');
+    if (this._status() !== 'error')
+      this._status.set(this.worker ? (this.readyFlag ? 'ready' : 'loading') : 'idle');
   }
 
   /** Discards the failed worker so the next bestMove builds a fresh one. */
@@ -149,7 +191,10 @@ export class StockfishService {
       this.send('uci');
     });
     this.ready.catch(() => {});
-    this.loadTimer = setTimeout(() => this.fail(new Error('Engine load timed out')), LOAD_TIMEOUT_MS);
+    this.loadTimer = setTimeout(
+      () => this.fail(new Error('Engine load timed out')),
+      LOAD_TIMEOUT_MS,
+    );
     return this.ready;
   }
 
@@ -178,7 +223,13 @@ export class StockfishService {
       this.waiters.splice(wi, 1)[0].resolve();
       return;
     }
-    if (!line.startsWith('bestmove')) return;
+    if (!line.startsWith('bestmove')) {
+      const p = this.pending;
+      if (this.stale > 0 || !p?.goSent || p.lines < 2) return;
+      const info = parseInfo(line);
+      if (info) p.found.set(info.rank, info.line);
+      return;
+    }
     if (this.stale > 0) {
       this.stale--;
       return;
@@ -188,14 +239,12 @@ export class StockfishService {
     this.pending = null;
     this.clearSearchTimer();
     this._status.set('ready');
-    const mv = line.split(/\s+/)[1];
-    if (!mv || mv === '(none)' || mv.length < 4) {
-      p.resolve(null);
-      return;
+    const lines: EngineLine[] = [];
+    for (let rank = 1; rank <= p.lines; rank++) {
+      const found = p.found.get(rank);
+      if (found) lines.push(found);
     }
-    const out: MoveInput = { from: mv.slice(0, 2), to: mv.slice(2, 4) };
-    if (mv.length > 4) out.promotion = mv[4] as MoveInput['promotion'];
-    p.resolve(out);
+    p.resolve({ best: parseMove(line.split(/\s+/)[1] ?? ''), lines });
   }
 
   private fail(err: unknown): void {
@@ -209,6 +258,7 @@ export class StockfishService {
     this.ready = null;
     this.waiters = [];
     this.stale = 0;
+    this.multiPv = 1;
     this._status.set('error');
     p?.reject(err instanceof Error ? err : new Error('Engine failed to load'));
   }
@@ -218,12 +268,12 @@ export class StockfishService {
     this.clearSearchTimer();
     this.pending?.resolve(null);
     this.pending = null;
-    this.searchId++;
     this.worker?.terminate();
     this.worker = null;
     this.ready = null;
     this.readyFlag = false;
     this.waiters = [];
     this.stale = 0;
+    this.multiPv = 1;
   }
 }

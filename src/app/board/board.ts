@@ -16,6 +16,7 @@ import {
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Color, MoveInput } from '../chess/types';
 import { SoundService } from '../shared/sound.service';
+import { arrowShape, BoardArrow } from './arrows';
 import { BREAK_MS, BrokenKingComponent, BURST_MS } from './broken-king';
 import { cellOf, squareAt } from './geometry';
 import { PIECE_NAMES, PIECE_SVG, PieceKey } from './pieces';
@@ -108,6 +109,9 @@ export class BoardComponent {
    */
   readonly rotateTop = input(false);
 
+  /** Moves to point out, drawn over the pieces. */
+  readonly arrows = input<readonly BoardArrow[]>([]);
+
   readonly move = output<MoveInput>();
 
   private readonly injector = inject(Injector);
@@ -150,6 +154,10 @@ export class BoardComponent {
       }),
     );
   });
+
+  protected readonly arrowShapes = computed(() =>
+    this.arrows().map((a) => arrowShape(a, this.orientation())),
+  );
 
   protected readonly selected = signal<string | null>(null);
   protected readonly focused = signal<string>('');

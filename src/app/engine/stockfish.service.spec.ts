@@ -158,7 +158,9 @@ describe('StockfishService', () => {
     });
     const m = await TestBed.inject(StockfishService).bestMove(START, 'easy');
     expect(m).not.toBeNull();
-    expect(new Chess(START).moves({ verbose: true }).some((x) => x.from === m!.from && x.to === m!.to)).toBe(true);
+    expect(
+      new Chess(START).moves({ verbose: true }).some((x) => x.from === m!.from && x.to === m!.to),
+    ).toBe(true);
     expect(workers.length).toBe(0);
   });
 
@@ -285,6 +287,86 @@ describe('StockfishService', () => {
       await p;
       await vi.advanceTimersByTimeAsync(60_000);
       expect(svc.status()).toBe('ready');
+    });
+  });
+
+  describe('analyse', () => {
+    it('asks for two lines at full strength', async () => {
+      const p = svc.analyse(START, 200);
+      await flush();
+      const w = workers[0];
+      expect(w.sent.slice(2)).toEqual([
+        'setoption name MultiPV value 2',
+        'position fen ' + START,
+        'setoption name UCI_LimitStrength value false',
+        'setoption name Skill Level value 20',
+        'go depth 14 movetime 200',
+      ]);
+      w.say('info depth 1 multipv 1 score cp 10 pv a2a3');
+      w.say('info depth 1 multipv 2 score cp 5 pv b2b3');
+      w.say('info depth 2 multipv 1 score cp 40 pv e2e4 e7e5');
+      w.say('info depth 2 multipv 2 score cp 30 pv d2d4');
+      w.say('info depth 3 multipv 1 score cp 90 lowerbound pv h2h4');
+      w.say('bestmove e2e4');
+      const lines = (await p)!;
+      expect(lines.map((l) => l.moves[0].to)).toEqual(['e4', 'd4']);
+      expect(lines[0].moves.length).toBe(2);
+    });
+
+    it('the computer then plays with one line again', async () => {
+      const p = svc.analyse(START, 200);
+      await flush();
+      const w = workers[0];
+      w.say('info depth 1 multipv 1 score cp 10 pv e2e4');
+      w.say('bestmove e2e4');
+      await p;
+      for (let i = 0; i < 2; i++) {
+        w.sent = [];
+        const move = svc.bestMove(START, 'hard');
+        await flush();
+        expect(w.sent.filter((l) => l.includes('MultiPV'))).toEqual(
+          i === 0 ? ['setoption name MultiPV value 1'] : [],
+        );
+        expect(w.sent).toContain('setoption name UCI_Elo value 1500');
+        w.say('bestmove e2e4');
+        await move;
+      }
+    });
+
+    it('cancelled, it is null and what the engine still says is ignored', async () => {
+      const p = svc.analyse(START, 200);
+      await flush();
+      svc.cancel();
+      expect(await p).toBeNull();
+      const next = svc.analyse(START, 200);
+      await flush();
+      const w = workers[0];
+      w.say('info depth 9 multipv 1 score cp 900 pv a2a3');
+      w.say('bestmove a2a3');
+      w.say('info depth 1 multipv 1 score cp 10 pv e2e4');
+      w.say('bestmove e2e4');
+      expect((await next)!.map((l) => l.moves)).toEqual([[{ from: 'e2', to: 'e4' }]]);
+    });
+
+    it('an answer without a line fails', async () => {
+      const p = svc.analyse(START, 200);
+      await flush();
+      workers[0].say('bestmove (none)');
+      await expect(p).rejects.toThrow('no line of play');
+      expect(svc.status()).toBe('ready'); // the engine itself is fine
+    });
+
+    it('starts a fresh engine after one that failed', async () => {
+      const failed = svc.bestMove(START, 'expert');
+      await flush();
+      workers[0].fail();
+      await expect(failed).rejects.toBeDefined();
+      const p = svc.analyse(START, 200);
+      await flush();
+      expect(workers.length).toBe(2);
+      workers[1].say('info depth 1 multipv 1 score cp 10 pv e2e4');
+      workers[1].say('bestmove e2e4');
+      expect((await p)!.length).toBe(1);
     });
   });
 });

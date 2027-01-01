@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BoardArrow } from './arrows';
 import { BoardComponent } from './board';
 import { Color, MoveInput } from '../chess/types';
 import { SoundService } from '../shared/sound.service';
@@ -24,6 +25,7 @@ describe('BoardComponent', () => {
     checkSquare?: string | null;
     matedSquare?: string | null;
     rotateTop?: boolean;
+    arrows?: BoardArrow[];
   }) {
     fixture = TestBed.createComponent(BoardComponent);
     moves = [];
@@ -49,6 +51,19 @@ describe('BoardComponent', () => {
     expect(el.querySelectorAll('.piece').length).toBe(32);
     expect(cell('e1').querySelector('.piece')?.getAttribute('data-piece')).toBe('wK');
     expect(cell('d8').querySelector('.piece')?.getAttribute('data-piece')).toBe('bQ');
+  });
+
+  it('draws the moves to point out, and none otherwise', async () => {
+    await setup({});
+    expect(el.querySelector('.arrows')).toBeNull();
+    fixture.componentRef.setInput('arrows', [
+      { from: 'e2', to: 'e4', tone: 'bad' },
+      { from: 'd2', to: 'd4', tone: 'good' },
+    ]);
+    await fixture.whenStable();
+    const paths = [...el.querySelectorAll('.arrows path')];
+    expect(paths.map((p) => p.classList.contains('good'))).toEqual([false, true]);
+    expect(paths[0].getAttribute('transform')).toContain('translate(4.5 6.5)');
   });
 
   it('labels squares for assistive tech', async () => {

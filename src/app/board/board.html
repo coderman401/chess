@@ -81,6 +81,13 @@
       (animationend)="$event.target === $event.currentTarget && dropHit(h.id)"
     ></div>
   }
+  @if (arrowShapes().length) {
+    <svg class="arrows" viewBox="0 0 8 8" aria-hidden="true" focusable="false">
+      @for (a of arrowShapes(); track $index) {
+        <path [class.good]="a.tone === 'good'" [attr.d]="a.path" [attr.transform]="a.transform" />
+      }
+    </svg>
+  }
   @if (promotion(); as p) {
     <div
       class="backdrop"

@@ -13,7 +13,10 @@ export type SoundCue =
   | 'join'
   | 'tap'
   | 'lowtime'
-  | 'shatter';
+  | 'shatter'
+  // In a review: the move was right, or wasn't. They come just after the sound of the move.
+  | 'correct'
+  | 'wrong';
 
 export const SOUND_KEY = 'chess.sound';
 
@@ -110,6 +113,14 @@ export class SoundService {
         return;
       case 'draw':
         [587, 587].forEach((f, i) => this.tone(ctx, t + i * 0.14, f, 0.12, 'sine'));
+        return;
+      case 'correct':
+        this.tone(ctx, t + 0.2, 784, 0.12, 'sine', 0.16);
+        this.tone(ctx, t + 0.3, 1175, 0.32, 'sine', 0.18);
+        return;
+      case 'wrong':
+        this.tone(ctx, t + 0.2, 311, 0.16, 'triangle', 0.2);
+        this.tone(ctx, t + 0.35, 233, 0.3, 'triangle', 0.2);
         return;
       case 'lose':
         [440, 370, 311].forEach((f, i) => this.tone(ctx, t + i * 0.12, f, 0.16, 'sine'));

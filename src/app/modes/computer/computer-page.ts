@@ -21,14 +21,18 @@ import { firstValueFrom } from 'rxjs';
 import { BoardComponent } from '../../board/board';
 import { ChessClock } from '../../chess/chess-clock';
 import { flagResult, moveSound } from '../../chess/game-rules';
-import { LocalGame } from '../../chess/local-game';
+import { HistoryEntry, LocalGame } from '../../chess/local-game';
 import { Color, Difficulty, GameResult, MoveInput, TimeControl } from '../../chess/types';
 import { DIFFICULTIES, TIME_OPTIONS_COMPUTER } from '../../engine/difficulty';
 import { StockfishService } from '../../engine/stockfish.service';
+import { ReviewSession } from '../../review/review-session';
+import { ReviewViewComponent } from '../../review/review-view';
 import { ConfettiComponent } from '../../shared/confetti';
+import { DeviceService } from '../../shared/device';
+import { FocusMode } from '../../shared/focus-mode';
 import { MoveListComponent } from '../../shared/move-list';
 import { LOW_TIME_MS, PlayerCardComponent } from '../../shared/player-card';
-import { ResultToastComponent } from '../../shared/result-toast';
+import { ResultCardComponent } from '../../shared/result-card';
 import { SoundService } from '../../shared/sound.service';
 import { TimeControlPickerComponent } from '../../shared/time-control-picker';
 import { openStatsDialog } from '../../shared/stats-dialog';
@@ -40,6 +44,8 @@ import {
   SavedComputerGame,
   undoPlies,
 } from './computer-game';
+import { PastGamesService, sameMoves } from './past-games';
+import { openPastGames } from './past-games-dialog';
 
 const TICK_MS = 100;
 
@@ -54,6 +60,9 @@ const LEVELS: Difficulty[] = ['easy', 'hard', 'expert'];
  * Play the computer (Stockfish). You are White. Only your clock runs: from your first move, on
  * your turns, never while the engine thinks. Every engine reply is tagged with a position token
  * so a reply that arrives after Undo / New game / a settings change is never applied.
+ *
+ * A finished game can be reviewed, in place of the board. A game in progress, and its clock, wait
+ * behind a review: there is one engine for both.
  */
 @Component({
   selector: 'app-computer-page',
@@ -62,7 +71,8 @@ const LEVELS: Difficulty[] = ['easy', 'hard', 'expert'];
     BoardComponent,
     PlayerCardComponent,
     MoveListComponent,
-    ResultToastComponent,
+    ResultCardComponent,
+    ReviewViewComponent,
     ConfettiComponent,
     CardComponent,
     ButtonComponent,
@@ -74,7 +84,11 @@ const LEVELS: Difficulty[] = ['easy', 'hard', 'expert'];
   ],
   templateUrl: './computer-page.html',
   styleUrl: './computer-page.scss',
-  host: { '(window:pagehide)': 'save()' },
+  host: {
+    '(window:pagehide)': 'save()',
+    '(window:popstate)': 'onPopState()',
+    '(document:visibilitychange)': 'onVisibilityChange()',
+  },
 })
 export class ComputerPage {
   private readonly engine = inject(StockfishService);
@@ -83,6 +97,9 @@ export class ComputerPage {
   private readonly confirmDialog = inject(KinConfirmDialog);
   private readonly dialog = inject(KinDialog);
   private readonly injector = inject(Injector);
+  private readonly pastGames = inject(PastGamesService);
+  private readonly focusMode = inject(FocusMode);
+  private readonly device = inject(DeviceService);
   private readonly replyDelayMs = inject(COMPUTER_REPLY_DELAY_MS);
   private readonly difficultyGroup = viewChild<ButtonToggleGroupComponent>('difficultyGroup');
 
@@ -110,6 +127,12 @@ export class ComputerPage {
   /** Identifies the position an engine request was made for. */
   private token = 0;
   private lowWarned = false;
+
+  /** The latest review that was opened; closing it doesn't lose it. */
+  private review: ReviewSession | null = null;
+  /** The one on screen. */
+  protected readonly openedReview = signal<ReviewSession | null>(null);
+  private askingToLeave = false;
 
   // ---- derived state -------------------------------------------------------------------------
 
@@ -163,6 +186,8 @@ export class ComputerPage {
       clearInterval(timer);
       this.save();
       this.cancelSearch();
+      this.review?.dispose();
+      this.focusMode.on.set(false);
     });
     this.requestEngineMove();
   }
@@ -261,6 +286,7 @@ export class ComputerPage {
     this.running.set(false);
     this.now.set(Date.now());
     this.result.set(res);
+    this.keep(res, new Date());
     const outcome = res.winner === null ? 'draw' : res.winner === this.human ? 'win' : 'loss';
     this.stats.record(`computer-${this.difficulty()}`, outcome);
     this.sound.play(outcome === 'win' ? 'win' : outcome === 'loss' ? 'lose' : 'draw');
@@ -298,11 +324,6 @@ export class ComputerPage {
   protected async newGame(): Promise<void> {
     if (this.inProgress() && !(await this.ask('newGame'))) return;
     this.startNewGame(this.difficulty(), this.minutes());
-  }
-
-  /** The result toast has cleared: straight into the next game (same level and time). */
-  protected onResultCleared(): void {
-    if (this.result()) this.startNewGame(this.difficulty(), this.minutes());
   }
 
   protected async resign(): Promise<void> {
@@ -343,6 +364,8 @@ export class ComputerPage {
   }
 
   private startNewGame(difficulty: Difficulty, minutes: number): void {
+    this.review?.dispose(); // the next game needs the engine
+    this.review = null;
     this.cancelSearch();
     this.difficulty.set(difficulty);
     this.minutes.set(minutes);
@@ -357,11 +380,98 @@ export class ComputerPage {
     this.save();
   }
 
+  // ---- past games and their review -----------------------------------------------------------
+
+  protected async openPastGames(): Promise<void> {
+    const game = await openPastGames(this.dialog, this.pastGames.games());
+    if (game) this.openReview(game.moves);
+  }
+
+  /** Reviews a finished game: the one on the board or an older one. */
+  protected openReview(moves: readonly HistoryEntry[]): void {
+    this.clock.pause();
+    this.running.set(false);
+    this.cancelSearch();
+    if (this.review && sameMoves(this.review.moves, moves)) {
+      this.review.resume();
+    } else {
+      this.review?.dispose();
+      this.review = new ReviewSession(moves, this.human, this.engine, (cue) =>
+        this.sound.play(cue),
+      );
+    }
+    this.openedReview.set(this.review);
+    this.focusMode.on.set(true);
+    this.holdBack();
+  }
+
+  protected async leaveReview(): Promise<void> {
+    if (await this.mayLeaveReview()) this.closeReview();
+  }
+
+  protected async leaveForNewGame(): Promise<void> {
+    if (!(await this.mayLeaveReview())) return;
+    this.closeReview();
+    this.startNewGame(this.difficulty(), this.minutes());
+  }
+
+  /** Without asking when there is nothing to leave: the review didn't load. */
+  private async mayLeaveReview(): Promise<boolean> {
+    const review = this.openedReview();
+    if (!review || this.askingToLeave) return false;
+    if (review.stage() === 'failed') return true;
+    this.askingToLeave = true;
+    const leave = await this.ask('leaveReview');
+    this.askingToLeave = false;
+    return leave && this.openedReview() === review;
+  }
+
+  /** Back to the game, which goes on where it was. */
+  private closeReview(): void {
+    this.review?.pause(); // before the game needs the engine
+    this.openedReview.set(null);
+    this.focusMode.on.set(false);
+    history.back(); // takes away the entry of `holdBack`
+    if (this.engine.status() === 'error') this.engine.retry(); // the review's failure, not the game's
+    if (this.result()) return;
+    if (this.game.turn() === this.computer) {
+      this.requestEngineMove();
+    } else if (this.clockArmed) {
+      this.clock.start(this.human);
+      this.running.set(true);
+    }
+  }
+
+  /** One more entry in the browser's history, so that Back comes to us before it leaves the page. */
+  private holdBack(): void {
+    history.pushState(history.state, '');
+  }
+
+  protected onPopState(): void {
+    if (!this.openedReview()) return;
+    this.holdBack();
+    void this.leaveReview();
+  }
+
+  /** Phones may freeze the engine of a page that isn't on screen, so its search ends here. */
+  protected onVisibilityChange(): void {
+    if (!this.device.isMobileOrTablet) return;
+    if (document.hidden) this.openedReview()?.pause();
+    else this.openedReview()?.resume();
+  }
+
+  private keep(result: GameResult, playedAt: Date | null): void {
+    const moves = this.game.history();
+    if (moves.length) {
+      this.pastGames.add({ difficulty: this.difficulty(), result, moves, playedAt });
+    }
+  }
+
   private freshClock(minutes: number): ChessClock {
     return new ChessClock({ w: minutes * 60_000, b: minutes * 60_000 });
   }
 
-  private async ask(kind: 'newGame' | 'resign' | 'settings'): Promise<boolean> {
+  private async ask(kind: 'newGame' | 'resign' | 'settings' | 'leaveReview'): Promise<boolean> {
     const copy: Record<typeof kind, KinConfirmDialogData> = {
       newGame: {
         title: 'Start a new game?',
@@ -384,10 +494,18 @@ export class ComputerPage {
         iconColor: 'danger',
         confirmButtonConfig: { text: 'Resign', color: 'danger' },
       },
+      leaveReview: {
+        title: 'Leave the review?',
+        message: 'The game stays in Past games.',
+        icon: 'school',
+        iconColor: 'primary',
+        confirmButtonConfig: { text: 'Leave', color: 'primary' },
+        cancelButtonConfig: { text: 'Keep reviewing' },
+      },
     };
     const ref = this.confirmDialog.openConfirm({
-      ...copy[kind],
       cancelButtonConfig: { text: 'Keep playing' },
+      ...copy[kind],
     });
     return (await firstValueFrom(ref.afterClosed(), { defaultValue: false })) === true;
   }
@@ -426,5 +544,11 @@ export class ComputerPage {
     this.result.set(s.result ?? s.game.result());
     this.lowWarned = s.clock.remaining(this.human) < LOW_TIME_MS;
     this.rev.update((n) => n + 1);
+    // A game that ended before past games were kept.
+    const result = this.result();
+    const latest = this.pastGames.games()[0];
+    if (result && !(latest && sameMoves(latest.moves, this.game.history()))) {
+      this.keep(result, null);
+    }
   }
 }
