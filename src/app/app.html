@@ -1,20 +1,22 @@
 <header class="shell-header">
   <h1 class="display title">Chess</h1>
 
-  <kin-button-toggle-group
-    class="modes"
-    aria-label="Game mode"
-    color="primary"
-    [value]="mode()"
-    (valueChange)="selectMode($event)"
-  >
-    @for (m of modes; track m.path) {
-      <kin-button-toggle [value]="m.path">
-        <kin-icon>{{ m.icon }}</kin-icon>
-        <span class="mode-label">{{ m.label }}</span>
-      </kin-button-toggle>
-    }
-  </kin-button-toggle-group>
+  @if (!focused()) {
+    <kin-button-toggle-group
+      class="modes"
+      aria-label="Game mode"
+      color="primary"
+      [value]="mode()"
+      (valueChange)="selectMode($event)"
+    >
+      @for (m of modes; track m.path) {
+        <kin-button-toggle [value]="m.path">
+          <kin-icon>{{ m.icon }}</kin-icon>
+          <span class="mode-label">{{ m.label }}</span>
+        </kin-button-toggle>
+      }
+    </kin-button-toggle-group>
+  }
 
   <div class="tools">
     <button

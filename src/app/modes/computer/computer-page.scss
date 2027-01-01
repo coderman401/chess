@@ -18,6 +18,17 @@
   order: -1;
 }
 
+.actions [data-testid='flip'] {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 760px) {
+  // how it ended comes straight under the board, before the game buttons
+  chess-result-card {
+    order: -2;
+  }
+}
+
 .alert-body {
   display: flex;
   flex-wrap: wrap;

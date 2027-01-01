@@ -3,6 +3,7 @@ import { provideRouter, Router } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
 import { DeviceService } from './shared/device';
+import { FocusMode } from './shared/focus-mode';
 
 /** Runs the app as if on a phone / tablet (true) or a desktop (false). */
 function onDevice(isMobileOrTablet: boolean) {
@@ -51,6 +52,20 @@ describe('App shell', () => {
     expect(text).not.toContain('Pass & play');
     await router.navigateByUrl('/online');
     expect(router.url).toBe('/online');
+  });
+
+  it('hides the modes, and only them, in a review', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const focus = TestBed.inject(FocusMode);
+    focus.on.set(true);
+    await fixture.whenStable();
+    expect(el.querySelector('kin-button-toggle-group')).toBeNull();
+    expect(el.querySelector('[data-testid="sound-toggle"]')).not.toBeNull();
+    focus.on.set(false);
+    await fixture.whenStable();
+    expect(el.querySelector('kin-button-toggle-group')).not.toBeNull();
   });
 
   it('has a footer crediting the author, linking to their site', async () => {

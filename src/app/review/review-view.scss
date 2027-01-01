@@ -1,0 +1,137 @@
+@use '../shared/game-layout' as game;
+
+:host {
+  display: block;
+}
+
+@include game.game-layout($reserve: 280px);
+
+.pip {
+  order: 1;
+}
+.you {
+  order: 3;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  h2 {
+    flex: 1;
+    margin: 0;
+    color: var(--heading);
+    font-size: 20px;
+    font-weight: 700;
+    outline: none;
+    white-space: nowrap;
+  }
+}
+.where {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.words {
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 4px;
+    color: var(--heading);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  p {
+    margin: 0;
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 600;
+  }
+  b {
+    font-weight: 800;
+  }
+  kin-icon {
+    font-size: 22px;
+  }
+  &.good {
+    --kin-card-border-color: var(--kin-color-secondary-edge);
+    --kin-card-background: var(--kin-color-secondary-subtle);
+  }
+  &.bad {
+    --kin-card-border-color: var(--kin-color-danger-edge);
+    --kin-card-background: var(--kin-color-danger-subtle);
+  }
+}
+
+.words .great,
+.words .found {
+  color: var(--gain);
+}
+.words .missed {
+  color: var(--kin-color-warning-text);
+}
+.words .mistake,
+.words .wrong {
+  color: var(--loss);
+}
+.words .shown {
+  color: var(--p-text);
+}
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-around;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+.count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+
+  b {
+    color: var(--heading);
+    font-size: 22px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+
+  button {
+    width: 100%;
+    white-space: nowrap;
+  }
+  .wide {
+    grid-column: 1 / -1;
+  }
+}
+
+// Stepping through the game, Back and Next keep their place whatever there is to read.
+.stepping .words {
+  order: 1;
+}
+
+@media (max-width: 760px) {
+  // the board and what there is to say fit one screen
+  .pip,
+  .you {
+    display: none;
+  }
+}
